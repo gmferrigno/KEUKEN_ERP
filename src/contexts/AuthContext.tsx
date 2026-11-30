@@ -705,25 +705,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return hasModuleHelper(companyLicense, code);
     }, [companyLicense]);
 
+    const userRoles = useMemo(() => {
+        return profileContext?.rolesEffective || user?.roles || [];
+    }, [profileContext?.rolesEffective, user?.roles]);
+
     const canAccess = useCallback((rule: ICapabilityRule | TCapabilityKey) => {
         return canAccessHelper(rule, {
             companyLicense,
             userPermissions: permissions,
             isSuperAdmin,
+            userRoles,
         });
-    }, [companyLicense, permissions, isSuperAdmin]);
+    }, [companyLicense, permissions, isSuperAdmin, userRoles]);
 
     const evaluateAccess = useCallback((rule: ICapabilityRule | TCapabilityKey) => {
         return evaluateAccessHelper(rule, {
             companyLicense,
             userPermissions: permissions,
             isSuperAdmin,
+            userRoles,
         });
-    }, [companyLicense, permissions, isSuperAdmin]);
-
-    const userRoles = useMemo(() => {
-        return profileContext?.rolesEffective || user?.roles || [];
-    }, [profileContext?.rolesEffective, user?.roles]);
+    }, [companyLicense, permissions, isSuperAdmin, userRoles]);
 
     const activeUserRole = useMemo(() => {
         if (isSuperAdmin) return 'superadmin';
