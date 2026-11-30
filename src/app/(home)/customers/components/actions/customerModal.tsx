@@ -444,7 +444,7 @@ const CustomerModal = ({ isOpen, onClose, onSuccess, customerId }: CustomerModal
                             />
                         </Form>
 
-                        {/* Metadatos Dinámicos (solo en edición) */}
+                        {}
                         {customerId && (
                             <div className="mt-6 border-t border-main/10 pt-4">
                                 <MetadataFieldsClient
