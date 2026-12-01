@@ -5,12 +5,24 @@ import { TFMeLicenseField } from '@repo/api-contracts/erp';
 import { cookies, headers } from 'next/headers';
 
 const DEFAULT_SESSION_MAX_AGE_SECONDS = 60 * 60;
+const DEFAULT_REFRESH_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function resolveSessionMaxAgeSeconds(expiresIn?: number): number {
     if (typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0) {
         return Math.floor(expiresIn);
     }
     return DEFAULT_SESSION_MAX_AGE_SECONDS;
+}
+
+function resolveRefreshMaxAgeSeconds(refreshExpiresIn?: number): number {
+    if (
+        typeof refreshExpiresIn === 'number' &&
+        Number.isFinite(refreshExpiresIn) &&
+        refreshExpiresIn > 0
+    ) {
+        return Math.floor(refreshExpiresIn);
+    }
+    return DEFAULT_REFRESH_MAX_AGE_SECONDS;
 }
 
 /**
@@ -83,6 +95,76 @@ async function writeAccessCookies(options: {
     }
 }
 
+async function writeAuthTokenCookies(options: {
+    accessToken: string;
+    expiresIn?: number;
+    refreshToken?: string | null;
+    refreshExpiresIn?: number;
+}) {
+    const cookieStore = await cookies();
+    const isSecure = await getIsSecure();
+    const sessionMaxAge = resolveSessionMaxAgeSeconds(options.expiresIn);
+
+    cookieStore.set('authToken', options.accessToken, {
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: sessionMaxAge,
+    });
+
+    if (options.refreshToken) {
+        cookieStore.set('refreshToken', options.refreshToken, {
+            httpOnly: true,
+            secure: isSecure,
+            sameSite: 'lax',
+            path: '/',
+            maxAge: resolveRefreshMaxAgeSeconds(options.refreshExpiresIn),
+        });
+    }
+
+    return sessionMaxAge;
+}
+
+async function renewAccessCookieMaxAges(maxAgeSeconds: number) {
+    const cookieStore = await cookies();
+    const isSecure = await getIsSecure();
+    const maxAge = resolveSessionMaxAgeSeconds(maxAgeSeconds);
+
+    const permissions = cookieStore.get('permissions')?.value;
+    if (permissions) {
+        cookieStore.set('permissions', permissions, {
+            httpOnly: false,
+            secure: isSecure,
+            sameSite: 'lax',
+            path: '/',
+            maxAge,
+        });
+    }
+
+    const companyLicense = cookieStore.get('companyLicense')?.value;
+    if (companyLicense) {
+        cookieStore.set('companyLicense', companyLicense, {
+            httpOnly: false,
+            secure: isSecure,
+            sameSite: 'lax',
+            path: '/',
+            maxAge,
+        });
+    }
+
+    const mustChangePassword = cookieStore.get('mustChangePassword')?.value;
+    if (mustChangePassword) {
+        cookieStore.set('mustChangePassword', mustChangePassword, {
+            httpOnly: true,
+            secure: isSecure,
+            sameSite: 'lax',
+            path: '/',
+            maxAge,
+        });
+    }
+}
+
 export async function syncAccessCookiesAction(
     companyId?: string | number | null,
     maxAgeSeconds: number = DEFAULT_SESSION_MAX_AGE_SECONDS,
@@ -119,20 +201,79 @@ export async function syncAccessCookiesAction(
     }
 }
 
+export async function applySessionTokensAction(input: {
+    accessToken: string;
+    expiresIn?: number;
+    refreshToken?: string | null;
+    refreshExpiresIn?: number;
+}) {
+    try {
+        if (!input.accessToken) {
+            return { success: false as const, error: 'Missing access token' };
+        }
+        const sessionMaxAge = await writeAuthTokenCookies({
+            accessToken: input.accessToken,
+            expiresIn: input.expiresIn,
+            refreshToken: input.refreshToken,
+            refreshExpiresIn: input.refreshExpiresIn,
+        });
+        await renewAccessCookieMaxAges(sessionMaxAge);
+        return {
+            success: true as const,
+            accessToken: input.accessToken,
+            expiresIn: sessionMaxAge,
+        };
+    } catch (error: any) {
+        return {
+            success: false as const,
+            error: error?.message || 'Error applying session tokens',
+        };
+    }
+}
+
+export async function refreshSessionAction() {
+    const cookieStore = await cookies();
+    try {
+        const refreshToken = cookieStore.get('refreshToken')?.value;
+        if (!refreshToken) {
+            return { success: false as const, error: 'No refresh token' };
+        }
+
+        const refreshed = await authService.refresh(refreshToken);
+        const sessionMaxAge = await writeAuthTokenCookies({
+            accessToken: refreshed.accessToken,
+            expiresIn: refreshed.expiresIn,
+            refreshToken: refreshed.refreshToken,
+            refreshExpiresIn: refreshed.refreshExpiresIn,
+        });
+        await renewAccessCookieMaxAges(sessionMaxAge);
+
+        return {
+            success: true as const,
+            accessToken: refreshed.accessToken,
+            expiresIn: sessionMaxAge,
+        };
+    } catch (error: any) {
+        cookieStore.delete('authToken');
+        cookieStore.delete('refreshToken');
+        return {
+            success: false as const,
+            error: error?.message || 'Error al renovar la sesión',
+        };
+    }
+}
+
 export async function loginAction(email: string, password: string) {
     try {
         const authData = await authService.login(email, password);
 
         const cookieStore = await cookies();
         const isSecure = await getIsSecure();
-        const sessionMaxAge = resolveSessionMaxAgeSeconds(authData.expiresIn);
-
-        cookieStore.set('authToken', authData.accessToken, {
-            httpOnly: true,
-            secure: isSecure,
-            sameSite: 'lax',
-            path: '/',
-            maxAge: sessionMaxAge,
+        const sessionMaxAge = await writeAuthTokenCookies({
+            accessToken: authData.accessToken,
+            expiresIn: authData.expiresIn,
+            refreshToken: authData.refreshToken,
+            refreshExpiresIn: authData.refreshExpiresIn,
         });
 
         if (authData.mustChangePassword) {
@@ -212,7 +353,19 @@ export async function setMustChangePasswordCookieAction(
 
 export async function logoutAction() {
     const cookieStore = await cookies();
+    const accessToken = cookieStore.get('authToken')?.value;
+    const refreshToken = cookieStore.get('refreshToken')?.value;
+
+    if (accessToken) {
+        try {
+            await authService.logout(accessToken, refreshToken);
+        } catch (error) {
+            console.error('Error calling backend logout:', error);
+        }
+    }
+
     cookieStore.delete('authToken');
+    cookieStore.delete('refreshToken');
     cookieStore.delete('permissions');
     cookieStore.delete('companyLicense');
     cookieStore.delete('mustChangePassword');

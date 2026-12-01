@@ -38,13 +38,15 @@ function parseLicenseCookie(cookieVal: string | undefined): TFMeLicenseField | n
 export function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const token = request.cookies.get('authToken')?.value;
+    const refreshToken = request.cookies.get('refreshToken')?.value;
     const mustChangePassword =
         request.cookies.get('mustChangePassword')?.value === '1';
 
     const isPublicPath = matchesPath(pathname, publicPaths);
     const isAccessExempt = matchesPath(pathname, accessExemptPaths);
+    const canRecoverSession = Boolean(refreshToken);
 
-    if (!token && !isPublicPath && !isAccessExempt) {
+    if (!token && !canRecoverSession && !isPublicPath && !isAccessExempt) {
         return NextResponse.redirect(new URL('/login', request.url));
     }
 
@@ -57,6 +59,10 @@ export function proxy(request: NextRequest) {
     }
 
     if (isPublicPath || isAccessExempt) {
+        return NextResponse.next();
+    }
+
+    if (!token && canRecoverSession) {
         return NextResponse.next();
     }
 

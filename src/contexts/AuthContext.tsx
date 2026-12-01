@@ -1,8 +1,10 @@
 'use client';
 
 import {
+    applySessionTokensAction,
     loginAction,
     logoutAction,
+    refreshSessionAction,
     setMustChangePasswordCookieAction,
     syncAccessCookiesAction,
 } from '@/app/actions/auth.actions';
@@ -22,7 +24,7 @@ import {
     AccessProvider,
 } from '@repo/access';
 import { authService } from '@repo/erp-services/userContext/auth.service';
-import { ApiError, configureErpApiClient } from '@repo/erp-api-client';
+import { ApiError, configureErpApiClient, isAccessTokenExpiringSoon } from '@repo/erp-api-client';
 import {
     ICompany,
     IFProfileContext,
@@ -155,14 +157,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
 
+    const applyAccessTokenLocally = useCallback((accessToken: string, expiresIn?: number) => {
+        setClientAuthToken(accessToken);
+        setToken(accessToken);
+        if (typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0) {
+            localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
+        }
+    }, []);
+
+    const tryRefreshSession = useCallback(async (): Promise<string | null> => {
+        const result = await refreshSessionAction();
+        if (!result.success || !result.accessToken) {
+            return null;
+        }
+        applyAccessTokenLocally(result.accessToken, result.expiresIn);
+        return result.accessToken;
+    }, [applyAccessTokenLocally]);
+
     useEffect(() => {
         const restoreSession = async () => {
-            const storedToken = getToken();
+            let storedToken = getToken();
             const userData = localStorage.getItem('userData');
             const savedProfileContext = localStorage.getItem('profileContext');
             const savedCompanyLicense = localStorage.getItem('companyLicense');
             const savedCompanies = localStorage.getItem('companies');
             const savedCurrentCompany = localStorage.getItem('currentCompany');
+
+            const needsRefresh =
+                Boolean(userData) &&
+                (!storedToken || isAccessTokenExpiringSoon(storedToken));
+            if (needsRefresh) {
+                const refreshed = await tryRefreshSession();
+                if (refreshed) {
+                    storedToken = refreshed;
+                } else if (!storedToken) {
+                    clearClientAuthToken();
+                    localStorage.removeItem('userData');
+                    localStorage.removeItem(AUTH_EXPIRES_AT_KEY);
+                    setLoading(false);
+                    return;
+                }
+            }
 
             if (userData && localStorage.getItem(MUST_CHANGE_PASSWORD_KEY) === '1') {
                 if (storedToken) setToken(storedToken);
@@ -260,10 +295,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 localStorage.setItem('companies', JSON.stringify(parsedCompanies));
 
                 if (activeCompany?.id) {
-                    try {
+                    const restoreCompanyId = String(activeCompany.id);
+                    const loadFreshProfile = async (accessToken: string) => {
                         const freshProfile = await authService.getProfileContext(
-                            storedToken || '',
-                            activeCompany.id,
+                            accessToken,
+                            restoreCompanyId,
                         );
                         if (freshProfile.mustChangePassword) {
                             localStorage.setItem(MUST_CHANGE_PASSWORD_KEY, '1');
@@ -272,6 +308,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                             await setMustChangePasswordCookieAction(true).catch((err) => {
                                 console.error('Error setting mustChangePassword cookie on restore:', err);
                             });
+                            return null;
+                        }
+                        return freshProfile;
+                    };
+
+                    try {
+                        let freshProfile = await loadFreshProfile(storedToken || '');
+                        if (freshProfile === null) {
                             setLoading(false);
                             return;
                         }
@@ -332,7 +376,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                             setLoading(false);
                             return;
                         }
-                        console.error('Error refreshing profile context on session restore:', err);
+
+                        const isUnauthorized =
+                            err instanceof ApiError && err.status === 401;
+                        if (isUnauthorized) {
+                            const refreshed = await tryRefreshSession();
+                            if (refreshed) {
+                                try {
+                                    const freshProfile = await loadFreshProfile(refreshed);
+                                    if (freshProfile === null) {
+                                        setLoading(false);
+                                        return;
+                                    }
+                                    parsedProfileContext = freshProfile;
+                                    setProfileContext(freshProfile);
+                                    localStorage.setItem('profileContext', JSON.stringify(freshProfile));
+                                    calculatedPermissions = buildEffectiveScopes(
+                                        freshProfile,
+                                        parsedUser.roles || [],
+                                    );
+                                    restoredLicense = freshProfile.license || null;
+                                    setCompanyLicense(restoredLicense);
+                                    if (restoredLicense) {
+                                        localStorage.setItem(
+                                            'companyLicense',
+                                            JSON.stringify(restoredLicense),
+                                        );
+                                    } else {
+                                        localStorage.removeItem('companyLicense');
+                                    }
+                                } catch (retryErr) {
+                                    console.error(
+                                        'Error refreshing profile context after token refresh:',
+                                        retryErr,
+                                    );
+                                }
+                            }
+                        } else {
+                            console.error('Error refreshing profile context on session restore:', err);
+                        }
                     }
                 }
 
@@ -347,7 +429,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         void restoreSession();
-    }, []);
+    }, [tryRefreshSession]);
 
     useEffect(() => {
         if (loading) return;
@@ -511,7 +593,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const changePassword = async (currentPassword: string, newPassword: string) => {
         const authToken = token || getToken();
-        await authService.changePassword(authToken || '', currentPassword, newPassword);
+        const result = await authService.changePassword(
+            authToken || '',
+            currentPassword,
+            newPassword,
+        );
+
+        let nextAccessToken = authToken || '';
+        if (result.accessToken) {
+            await applySessionTokensAction({
+                accessToken: result.accessToken,
+                expiresIn: result.expiresIn,
+                refreshToken: result.refreshToken,
+                refreshExpiresIn: result.refreshExpiresIn,
+            });
+            applyAccessTokenLocally(result.accessToken, result.expiresIn);
+            nextAccessToken = result.accessToken;
+        }
 
         if (isAuthenticated) {
             localStorage.removeItem(MUST_CHANGE_PASSWORD_KEY);
@@ -530,7 +628,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             throw new Error('No se encontró el usuario de la sesión');
         }
 
-        await completeAuthenticatedSession(authToken, authUser, null);
+        await completeAuthenticatedSession(nextAccessToken, authUser, null);
     };
 
     const logout = useCallback(async () => {
@@ -593,14 +691,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         configureErpApiClient({
             onUnauthorized: handleUnauthorized,
             onPasswordChangeRequired: handlePasswordChangeRequired,
+            refreshAccessToken: tryRefreshSession,
+            onTokensRefreshed: (accessToken, expiresIn) => {
+                applyAccessTokenLocally(accessToken, expiresIn);
+            },
         });
         return () => {
             configureErpApiClient({
                 onUnauthorized: undefined,
+                refreshAccessToken: undefined,
+                onTokensRefreshed: undefined,
                 onPasswordChangeRequired: undefined,
             });
         };
-    }, [logout, router]);
+    }, [logout, router, tryRefreshSession, applyAccessTokenLocally]);
 
     const refreshProfileContext = async (companyId?: string, branchId?: string): Promise<IFProfileContext | null> => {
         const targetCompanyId = companyId || currentCompany?.id;
