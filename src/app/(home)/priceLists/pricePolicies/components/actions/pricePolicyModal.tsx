@@ -284,8 +284,7 @@ export default function PricePolicyModal({
                     editorOptions={{
                         dataSource: priceLists,
                         valueExpr: "id",
-                        displayExpr: (item: IFPriceList) =>
-                            item ? `${item.name}${item.code ? ` (${item.code})` : ""}` : "",
+                        displayExpr: (item: IFPriceList) => item?.name || "",
                         searchEnabled: true,
                         showClearButton: false,
                         placeholder: "Seleccione lista...",

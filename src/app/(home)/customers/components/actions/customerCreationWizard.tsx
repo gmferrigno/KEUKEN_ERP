@@ -41,7 +41,7 @@ const CustomerCreationWizard = ({
 
     const [currentStep, setCurrentStep] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
-    const [formData, setFormData] = useState<any>({});
+    const [formData, setFormData] = useState<Record<string, unknown>>({});
     const [selectedCountryCode, setSelectedCountryCode] = useState("");
     const [customerDraft, setCustomerDraft] = useState<IFCustomerCreate | null>(null);
     const [inheritedLocation, setInheritedLocation] = useState<AddressInitialLocation | null>(
