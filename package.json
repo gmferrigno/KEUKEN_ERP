@@ -39,8 +39,10 @@
     "server-only": "0.0.1",
     "yup": "1.7.1",
     "@repo/domain-ui": "workspace:*",
+    "@repo/store": "workspace:*",
     "@repo/templates": "workspace:*"
   },
+
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",

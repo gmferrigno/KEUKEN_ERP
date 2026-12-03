@@ -144,7 +144,7 @@ export const CustomDataRoutes: TCustomDataRoutes = {
     },
     productdetail: {
         icon: 'card',
-        text: 'Detalle de Producto',
+        text: 'Detalle de Artículo',
         position: 10
     },
     combos: {
