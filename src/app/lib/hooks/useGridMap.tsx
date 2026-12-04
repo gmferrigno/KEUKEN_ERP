@@ -244,7 +244,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
 
     const handleMove = (zoneIds: string | string[], newStart: { row: number, col: number }, currentRotation: number = 0) => {
         if (currentLevel !== BASE_LEVEL) {
-            notify?.({ message: "El movimiento manual solo está permitido en el Nivel 0. Mueve la base para mover todo el bloque.", type: 'warning', displayTime: 3000 });
+            notify?.({ message: "El movimiento manual solo está permitido en el Nivel 0. Mueve la base para mover todo el bloque.", type: 'warning'});
             setActiveAction?.('select');
             return false;
         }
@@ -262,7 +262,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
         });
 
         if (!unmovable) {
-            notify?.({ message: `El movimiento no está permitido para estructuras de tipo.`, type: 'warning', displayTime: 3000 });
+            notify?.({ message: `El movimiento no está permitido para estructuras de tipo.`, type: 'warning'});
             setActiveAction?.('select');
             return false;
         }
@@ -312,7 +312,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
                         if (!covered) break;
                     }
                     if (!covered) {
-                        notify?.({ message: `No se puede mover porque fragmenta la estructura ${o.type} en el Nivel ${l}.`, type: 'error', displayTime: 3000 });
+                        notify?.({ message: `No se puede mover porque fragmenta la estructura ${o.type} en el Nivel ${l}.`, type: 'error' });
                         return false;
                     }
                 }
@@ -347,7 +347,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
             const isMovingWithParent = true;
             const check = validatePlacement(item.type, targetStart, targetEnd, itemLevel, itemsToMoveIds, isMovingWithParent);
             if (!check.isValid) {
-                notify?.({ message: check.error || "Movimiento inválido", type: 'error', displayTime: 2000 });
+                notify?.({ message: check.error || "Movimiento inválido", type: 'error' });
                 return false;
             }
         }
@@ -413,7 +413,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
             }
         });
 
-        notify?.({ message: "Elemento desplazado correctamente", type: 'success', displayTime: 2000 });
+        notify?.({ message: "Elemento desplazado correctamente", type: 'success' });
         return true;
     };
 
@@ -661,7 +661,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
                 const maxVal = axis === 'rows'
                     ? Math.max(overlapping.start.row, overlapping.end.row)
                     : Math.max(overlapping.start.col, overlapping.end.col);
-                notify?.({ message: `No se puede achicar: interfiere con zona en ${label} ${maxVal}`, type: 'error', displayTime: 3000 });
+                notify?.({ message: `No se puede achicar: interfiere con zona en ${label} ${maxVal}`, type: 'error' });
                 return;
             }
 
@@ -699,7 +699,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
 
             const check = validatePlacement(z.type, { row: startRow + rS, col: startCol + cS }, { row: startRow + rE, col: startCol + cE }, currentLevel, [], true);
             if (!check.isValid) {
-                notify?.({ message: `Conflicto en el clon: ${check.error}`, type: 'error', displayTime: 2000 });
+                notify?.({ message: `Conflicto en el clon: ${check.error}`, type: 'error' });
                 return false;
             }
         }
@@ -786,7 +786,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
             }
         });
 
-        notify?.({ message: "Clon colocado correctamente", type: 'success', displayTime: 2000 });
+        notify?.({ message: "Clon colocado correctamente", type: 'success' });
         return true;
     };
 
@@ -800,7 +800,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
 
         const check = validatePlacement('Grupo', { row: startRow, col: startCol }, { row: startRow + totalRows - 1, col: startCol + maxCols - 1 }, currentLevel);
         if (!check.isValid) {
-            notify?.({ message: check.error || "Ubicación inválida para el lote", type: 'error', displayTime: 2000 });
+            notify?.({ message: check.error || "Ubicación inválida para el lote", type: 'error' });
             return false;
         }
 
@@ -865,7 +865,7 @@ export const useGridMap = (props?: Partial<IUseGridMapLocalProps>) => {
             setCallesMatrix?.((prev: any) => mutateMatrixArea(prev, BASE_LEVEL, { row: startRow, col: startCol }, { row: startRow + totalRows - 1, col: startCol + maxCols - 1 }, () => false));
         }
 
-        notify?.({ message: config.isBatch ? `${processed.length} grupos ubicados correctamente` : `Grupo ${processed[0].blueprint.path} ubicado correctamente`, type: 'success', displayTime: 2000 });
+        notify?.({ message: config.isBatch ? `${processed.length} grupos ubicados correctamente` : `Grupo ${processed[0].blueprint.path} ubicado correctamente`, type: 'success' });
         return true;
     };
 

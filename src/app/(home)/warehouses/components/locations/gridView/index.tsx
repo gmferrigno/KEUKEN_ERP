@@ -113,11 +113,11 @@ const Gridmap = () => {
 
     const handleSave = () => {
         if (!hasUnsavedChanges) {
-            notify({ message: "Sin cambios pendientes", type: "info", displayTime: 2000, width: 'auto', position: 'bottom center' });
+            notify({ message: "Sin cambios pendientes", type: "info", width: 'auto', position: 'bottom center' });
             return;
         }
         exportMapData();
-        notify({ message: "Guardado con éxito", type: "success", displayTime: 2000, width: 'auto', position: 'bottom center' });
+        notify({ message: "Guardado con éxito", type: "success", width: 'auto', position: 'bottom center' });
     };
 
 

@@ -387,7 +387,7 @@ function LicensesClientInner() {
                     <SysAdminPanel className="min-h-[280px] shrink-0">
                         <SysAdminPanelHeader
                             title="Licencias por compañía"
-                            description="Fan-out GET …/companies/{id}/license (no hay listado bulk)."
+                            description="Con su estado y plan"
                         />
                         <SysAdminPanelBody>
                             {loadingCompanies || loadingLicenseRows ? (

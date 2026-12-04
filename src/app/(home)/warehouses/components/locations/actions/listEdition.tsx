@@ -45,9 +45,9 @@ const ListEdition = ({ visible, onHiding, searchPattern, warehouseId, onSuccess 
             if (isSimulation) {
                 setSimulated(true);
                 setSimulationResult(response);
-                notify({ message: "Simulación completada con éxito. Revise los cambios antes de confirmar.", type: "success", displayTime: 3000, className: '!text-red-500' });
+                notify({ message: "Simulación completada con éxito. Revise los cambios antes de confirmar.", type: "success", className: '!text-red-500' });
             } else {
-                notify({ message: "Niveles actualizados con éxito", type: "success", displayTime: 3000 });
+                notify({ message: "Niveles actualizados con éxito", type: "success" });
                 onSuccess?.();
                 onHiding();
             }
