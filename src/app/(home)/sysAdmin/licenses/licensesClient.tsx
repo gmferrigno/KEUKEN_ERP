@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Form, { GroupItem, SimpleItem, Label } from 'devextreme-react/form';
+import { Switch } from 'devextreme-react/switch';
 import { Button, GenericSelectBox } from '@repo/devextreme';
 import { custom } from 'devextreme/ui/dialog';
 import notify from 'devextreme/ui/notify';
@@ -20,6 +21,8 @@ import {
     IFCompanyLicenseRow,
     licenseCompanyService,
 } from '@repo/erp-services/userContext/licenseCompany.service';
+import { mdmService } from '@repo/erp-services/mdm.service';
+import { mapMdmError } from '@repo/erp-api-client';
 import { canDo, LICENSE_PLANS } from '@repo/access';
 import PERMISSIONS_CONSTANTS from '@repo/access';
 import { useAuth } from '@/contexts/AuthContext';
@@ -120,6 +123,17 @@ function formToPutRequest(form: LicenseFormState): IFLicensePutRequest {
     };
 }
 
+function planLabel(plan: string | null | undefined): string {
+    if (!plan) return '—';
+    return LICENSE_PLANS.find((p) => p.id === plan)?.name || plan;
+}
+
+function formatValidityRange(from: string | null, until: string | null): string {
+    const start = from || 'Vigente';
+    const end = until || 'Sin vencimiento';
+    return `${start} → ${end}`;
+}
+
 function LicensesClientInner() {
     const { token, permissions, isSuperAdmin } = useAuth();
     const { companies, loading: loadingCompanies } = useCompaniesList();
@@ -142,10 +156,26 @@ function LicensesClientInner() {
     const [loadingCatalogVersions, setLoadingCatalogVersions] = useState(false);
     const [licenseRows, setLicenseRows] = useState<IFCompanyLicenseRow[]>([]);
     const [loadingLicenseRows, setLoadingLicenseRows] = useState(false);
+    const [companyIsMdm, setCompanyIsMdm] = useState(false);
+    const [togglingMdm, setTogglingMdm] = useState(false);
+    const isTogglingMdmRef = useRef(false);
 
     const canModify = useMemo(() => {
         return Boolean(isSuperAdmin || (permissions && canDo('modify', PERMISSIONS_CONSTANTS.modifySysAdmin, permissions)));
     }, [isSuperAdmin, permissions]);
+
+    const selectedCompany = useMemo(
+        () => companies.find((c) => c.id === companyId) ?? null,
+        [companies, companyId]
+    );
+
+    useEffect(() => {
+        if (!companyId) {
+            setCompanyIsMdm(false);
+            return;
+        }
+        setCompanyIsMdm(Boolean(companies.find((c) => c.id === companyId)?.isMdm));
+    }, [companyId, companies]);
 
 
     const publishedCatalogVersions = useMemo(
@@ -345,359 +375,489 @@ function LicensesClientInner() {
     );
 
     const showPutForm = Boolean(companyId && showAssignForm);
+    const showMdmSwitch = Boolean(
+        canModify &&
+        companyId &&
+        license &&
+        license.plan === 'mdm' &&
+        license.status !== 'revoked'
+    );
+
+    const handleToggleCompanyMdm = useCallback(
+        async (next: boolean) => {
+            if (!companyId || !token) return;
+            if (next === companyIsMdm) return;
+            if (isTogglingMdmRef.current) return;
+
+            isTogglingMdmRef.current = true;
+            setTogglingMdm(true);
+            setCompanyIsMdm(next);
+
+            try {
+                const result = await mdmService.setCompanyMdm(companyId, next, token);
+                setCompanyIsMdm(Boolean(result.isMdm));
+                notify(
+                    result.isMdm
+                        ? 'Modo Catálogo Maestro activado para la empresa'
+                        : 'Modo Catálogo Maestro desactivado para la empresa',
+                    'success',
+                    3000
+                );
+            } catch (error: unknown) {
+                console.error('Error al cambiar modo Catálogo:', error);
+                notify(mapMdmError(error), 'error', 4000);
+                setCompanyIsMdm(Boolean(selectedCompany?.isMdm));
+            } finally {
+                isTogglingMdmRef.current = false;
+                setTogglingMdm(false);
+            }
+        },
+        [companyId, token, companyIsMdm, selectedCompany?.isMdm]
+    );
+
+    const companyTitle = selectedCompany?.name || 'Compañía';
 
     return (
-        <div className="flex flex-col w-full h-full min-h-0 gap-y-3 overflow-hidden">
-            <div className="shrink-0">
-                <SectionHeader title="SysAdmin · Licencias" />
-            </div>
+        <div className="flex flex-col w-full h-full gap-y-3 overflow-hidden">
+            <SectionHeader title="SysAdmin · Licencias" />
 
-            <div className="shrink-0">
-                <SysAdminToolbar>
-                    <div className="flex flex-col gap-1.5 w-full">
-                        <label className="text-[11px] uppercase tracking-wide text-main/50">Compañía</label>
-                        <GenericSelectBox
-                            dataSource={companies}
-                            value={companyId ?? undefined}
-                            displayExpr="name"
-                            valueExpr="id"
-                            searchExpr={['name', 'taxId']}
-                            placeholder={loadingCompanies ? 'Cargando compañías…' : 'Seleccionar compañía'}
-                            disabled={loadingCompanies}
-                            deferRendering={false}
-                            width="100%"
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                const next = e.value == null || e.value === '' ? null : String(e.value);
-                                if (next === (companyId ?? null)) return;
-                                setCompanyId(next);
-                            }}
-                        />
-                        {companyId && !loadingLicense ? (
+            <SysAdminToolbar>
+                <div className="flex flex-col gap-1.5 w-full">
+                    <label className="text-[11px] uppercase tracking-wide text-main/50">Compañía</label>
+                    <GenericSelectBox
+                        dataSource={companies}
+                        value={companyId ?? undefined}
+                        displayExpr="name"
+                        valueExpr="id"
+                        searchExpr={['name', 'taxId']}
+                        placeholder={loadingCompanies ? 'Cargando compañías…' : 'Seleccionar compañía'}
+                        disabled={loadingCompanies}
+                        deferRendering={false}
+                        width="100%"
+                        onValueChanged={(e) => {
+                            if (!e.event) return;
+                            const next = e.value == null || e.value === '' ? null : String(e.value);
+                            if (next === (companyId ?? null)) return;
+                            setCompanyId(next);
+                        }}
+                    />
+                    {companyId && !loadingLicense ? (
+                        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1.5">
                             <LicenseBadges license={license} />
-                        ) : null}
-                    </div>
-                </SysAdminToolbar>
-            </div>
-
-            {}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                <div className="flex flex-col gap-3">
-                {!companyId ? (
-                    <SysAdminPanel className="min-h-[280px] shrink-0">
-                        <SysAdminPanelHeader
-                            title="Licencias por compañía"
-                            description="Con su estado y plan"
-                        />
-                        <SysAdminPanelBody>
-                            {loadingCompanies || loadingLicenseRows ? (
-                                <SysAdminLoadingState label="Cargando licencias…" />
-                            ) : licenseRows.length === 0 ? (
-                                <SysAdminEmptyState
-                                    icon="key"
-                                    title="Sin compañías"
-                                    description="No hay compañías para consultar licencias."
-                                />
-                            ) : (
-                                <div className="overflow-x-auto rounded border border-main/10">
-                                    <table className="w-full text-sm text-left">
-                                        <thead className="bg-primary-900/40 text-[11px] uppercase tracking-wide text-main/50">
-                                            <tr>
-                                                <th className="px-3 py-2 font-medium">Compañía</th>
-                                                <th className="px-3 py-2 font-medium">Plan</th>
-                                                <th className="px-3 py-2 font-medium">Estado</th>
-                                                <th className="px-3 py-2 font-medium">Warning</th>
-                                                <th className="px-3 py-2 font-medium">Catálogo</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {licenseRows.map((row) => {
-                                                const lic = row.license;
-                                                return (
-                                                    <tr
-                                                        key={row.companyId}
-                                                        className="border-t border-main/10 hover:bg-primary-900/30 cursor-pointer"
-                                                        onClick={() => setCompanyId(row.companyId)}
-                                                    >
-                                                        <td className="px-3 py-2 text-main font-medium">{row.companyName}</td>
-                                                        <td className="px-3 py-2 text-main/80">{lic?.plan ?? '—'}</td>
-                                                        <td className="px-3 py-2 text-main/80">
-                                                            {lic
-                                                                ? LICENSE_STATUS_LABELS[lic.status] || lic.status
-                                                                : 'Sin licencia'}
-                                                        </td>
-                                                        <td className="px-3 py-2 text-main/80">
-                                                            {lic?.warning
-                                                                ? LICENSE_WARNING_LABELS[lic.warning] || lic.warning
-                                                                : '—'}
-                                                        </td>
-                                                        <td className="px-3 py-2 text-main/80">
-                                                            {lic?.catalogVersion ?? '—'}
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </SysAdminPanelBody>
-                    </SysAdminPanel>
-                ) : loadingLicense ? (
-                    <SysAdminPanel className="min-h-[200px] shrink-0">
-                        <SysAdminLoadingState label="Cargando licencia…" />
-                    </SysAdminPanel>
-                ) : (
-                    <>
-                        {license ? (
-                            <SysAdminPanel className="shrink-0">
-                                <SysAdminPanelHeader
-                                    title="Contrato actual"
-                                    description={
-                                        <>
-                                            Catálogo: {license.catalogVersion || '—'}
-                                        </>
+                            {showMdmSwitch ? (
+                                <div
+                                    className={`inline-flex items-center gap-2 ${togglingMdm ? 'opacity-60' : ''}`}
+                                    title={
+                                        companyIsMdm
+                                            ? 'Desactivar Catálogo Maestro'
+                                            : 'Activar Catálogo Maestro'
                                     }
-                                />
-                                <SysAdminPanelBody>
-                                    <SysAdminMetaGrid>
-                                        <SysAdminMetaField label="Vigencia">
-                                            {license.validFrom || 'ya vigente'} → {license.validUntil || 'sin vencimiento'}
-                                            <span className="text-main/50"> · Gracia de {license.graceDays} días</span>
-                                        </SysAdminMetaField>
-                                        <SysAdminMetaField label="Módulos efectivos">
-                                            {license.lockout || license.modulesEffective.length === 0
-                                                ? '—'
-                                                : license.modulesEffective.join(', ')}
-                                        </SysAdminMetaField>
-                                        <SysAdminMetaField label="Cuotas efectivas" className="md:col-span-2">
-                                            {Object.keys(license.quotasEffective || {}).length === 0
-                                                ? '—'
-                                                : Object.entries(license.quotasEffective)
-                                                    .map(([k, v]) => `${k}: ${v === null ? '∞' : v}`)
-                                                    .join(' · ')}
-                                        </SysAdminMetaField>
-                                    </SysAdminMetaGrid>
-                                </SysAdminPanelBody>
-                                <SysAdminPanelFooter>
-                                    {license.status !== 'revoked' ? (
-                                        <Button
-                                            text="Reemplazar plan"
-                                            stylingMode="outlined"
-                                            disabled={!canModify || saving}
-                                            onClick={() => setShowAssignForm(true)}
-                                        />
+                                >
+                                    {togglingMdm ? (
+                                        <i className="dx-icon dx-icon-refresh animate-spin text-focus-500 text-sm" />
                                     ) : null}
-                                    <Button
-                                        text="Revocar"
-                                        type="danger"
-                                        stylingMode="outlined"
-                                        disabled={!canRevoke || saving}
-                                        onClick={() => void handleRevoke()}
-                                    />
-                                </SysAdminPanelFooter>
-                            </SysAdminPanel>
-                        ) : null}
-
-                        {canPatchValidity && !showPutForm ? (
-                            <SysAdminPanel className="shrink-0">
-                                <SysAdminPanelHeader
-                                    title="Extender / ajustar vigencia"
-                                    description="Configurar vigencia y plan"
-                                />
-                                <SysAdminPanelBody>
-                                    <Form
-                                        ref={validityFormRef}
-                                        formData={validityData}
-                                        onFieldDataChanged={(e) => {
-                                            if (!e.dataField) return;
-                                            setValidityData((prev) => ({
-                                                ...prev,
-                                                [e.dataField as string]: e.value,
-                                            }));
+                                    <span className="text-xs text-main/70 select-none whitespace-nowrap">
+                                        Catálogo Maestro
+                                    </span>
+                                    <Switch
+                                        value={companyIsMdm}
+                                        switchedOnText=""
+                                        switchedOffText=""
+                                        onValueChanged={(e) => {
+                                            if (!e.event) return;
+                                            if (e.value === companyIsMdm) return;
+                                            if (isTogglingMdmRef.current) return;
+                                            void handleToggleCompanyMdm(Boolean(e.value));
                                         }}
-                                        labelLocation="top"
-                                        colCount={3}
-                                    >
-                                        <SimpleItem dataField="validFrom" editorType="dxDateBox" editorOptions={{ type: 'date', displayFormat: 'yyyy-MM-dd', dateSerializationFormat: 'yyyy-MM-dd', openOnFieldClick: true }}>
-                                            <Label text="Válida desde" />
-                                        </SimpleItem>
-                                        <SimpleItem dataField="validUntil" editorType="dxDateBox" editorOptions={{ type: 'date', displayFormat: 'yyyy-MM-dd', dateSerializationFormat: 'yyyy-MM-dd', openOnFieldClick: true, showClearButton: true }}>
-                                            <Label text="Válida hasta" />
-                                        </SimpleItem>
-                                        <SimpleItem dataField="graceDays" editorType="dxNumberBox" editorOptions={{ min: 0, showSpinButtons: true }}>
-                                            <Label text="Días de gracia" />
-                                        </SimpleItem>
-                                    </Form>
-                                </SysAdminPanelBody>
-                                <SysAdminPanelFooter>
-                                    <Button
-                                        text="Guardar vigencia"
-                                        type="default"
-                                        disabled={!canModify || saving}
-                                        onClick={() => void handlePatchValidity()}
+                                        readOnly={togglingMdm || saving}
+                                        disabled={togglingMdm || saving}
                                     />
-                                </SysAdminPanelFooter>
-                            </SysAdminPanel>
-                        ) : null}
+                                </div>
+                            ) : null}
+                        </div>
+                    ) : null}
+                </div>
+            </SysAdminToolbar>
 
-                        {!license && !showAssignForm ? (
-                            <SysAdminPanel className="min-h-[280px] shrink-0">
-                                <SysAdminEmptyState
-                                    icon="lock"
-                                    title="Sin licencia asignada"
-                                    description="La compañía existe pero no tiene fila de licencia. Los usuarios normales quedan bajo candado total."
-                                    action={
-                                        canModify ? (
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain w-full">
+                <div className="flex flex-col gap-3 w-full">
+                    {!companyId ? (
+                        <SysAdminPanel className="w-full min-h-[280px] shrink-0">
+                            <SysAdminPanelHeader
+                                title="Licencias por compañía"
+                                description="Seleccioná una fila para ver el detalle o usá el selector de arriba."
+                            />
+                            <SysAdminPanelBody>
+                                {loadingCompanies || loadingLicenseRows ? (
+                                    <SysAdminLoadingState label="Cargando licencias…" />
+                                ) : licenseRows.length === 0 ? (
+                                    <SysAdminEmptyState
+                                        icon="key"
+                                        title="Sin compañías"
+                                        description="No hay compañías disponibles para consultar licencias."
+                                    />
+                                ) : (
+                                    <div className="overflow-x-auto rounded-dx border border-main/10">
+                                        <table className="w-full text-sm text-left">
+                                            <thead className="bg-primary-500/40 text-[11px] uppercase tracking-wide text-main/50">
+                                                <tr>
+                                                    <th className="px-3 py-2 font-medium">Compañía</th>
+                                                    <th className="px-3 py-2 font-medium">Plan</th>
+                                                    <th className="px-3 py-2 font-medium">Estado</th>
+                                                    <th className="px-3 py-2 font-medium">Alerta</th>
+                                                    <th className="px-3 py-2 font-medium">Catálogo</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {licenseRows.map((row) => {
+                                                    const lic = row.license;
+                                                    return (
+                                                        <tr
+                                                            key={row.companyId}
+                                                            className="border-t border-main/10 hover:bg-primary-500/20 cursor-pointer transition-colors"
+                                                            onClick={() => setCompanyId(row.companyId)}
+                                                        >
+                                                            <td className="px-3 py-2 text-main font-medium">
+                                                                {row.companyName}
+                                                            </td>
+                                                            <td className="px-3 py-2 text-main/80">
+                                                                {planLabel(lic?.plan)}
+                                                            </td>
+                                                            <td className="px-3 py-2 text-main/80">
+                                                                {lic
+                                                                    ? LICENSE_STATUS_LABELS[lic.status] ||
+                                                                      lic.status
+                                                                    : 'Sin licencia'}
+                                                            </td>
+                                                            <td className="px-3 py-2 text-main/80">
+                                                                {lic?.warning
+                                                                    ? LICENSE_WARNING_LABELS[lic.warning] ||
+                                                                      lic.warning
+                                                                    : '—'}
+                                                            </td>
+                                                            <td className="px-3 py-2 text-main/80 font-mono text-xs">
+                                                                {lic?.catalogVersion ?? '—'}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </SysAdminPanelBody>
+                        </SysAdminPanel>
+                    ) : loadingLicense ? (
+                        <SysAdminPanel className="w-full min-h-[200px] shrink-0">
+                            <SysAdminLoadingState label="Cargando licencia…" />
+                        </SysAdminPanel>
+                    ) : (
+                        <>
+                            {license ? (
+                                <SysAdminPanel className="w-full shrink-0">
+                                    <SysAdminPanelHeader
+                                        title={`Licencia · ${companyTitle}`}
+                                        description={`Plan ${planLabel(license.plan)} · catálogo ${license.catalogVersion || '—'}`}
+                                    />
+                                    <SysAdminPanelBody>
+                                        <SysAdminMetaGrid>
+                                            <SysAdminMetaField label="Plan">
+                                                {planLabel(license.plan)}
+                                            </SysAdminMetaField>
+                                            <SysAdminMetaField label="Estado">
+                                                {LICENSE_STATUS_LABELS[license.status] || license.status}
+                                            </SysAdminMetaField>
+                                            <SysAdminMetaField label="Vigencia" className="md:col-span-2">
+                                                {formatValidityRange(license.validFrom, license.validUntil)}
+                                                <span className="text-main/50">
+                                                    {' '}
+                                                    · {license.graceDays} días de gracia
+                                                </span>
+                                            </SysAdminMetaField>
+                                            <SysAdminMetaField label="Módulos">
+                                                {license.lockout || license.modulesEffective.length === 0
+                                                    ? '—'
+                                                    : license.modulesEffective.join(', ')}
+                                            </SysAdminMetaField>
+                                            <SysAdminMetaField label="Cuotas">
+                                                {Object.keys(license.quotasEffective || {}).length === 0
+                                                    ? '—'
+                                                    : Object.entries(license.quotasEffective)
+                                                          .map(([k, v]) => `${k}: ${v === null ? '∞' : v}`)
+                                                          .join(' · ')}
+                                            </SysAdminMetaField>
+                                        </SysAdminMetaGrid>
+                                    </SysAdminPanelBody>
+                                    <SysAdminPanelFooter>
+                                        {license.status !== 'revoked' ? (
                                             <Button
-                                                text="Asignar licencia"
-                                                type="default"
-                                                onClick={() => {
-                                                    setFormData(emptyForm());
-                                                    setShowAssignForm(true);
-                                                }}
+                                                text="Reemplazar licencia"
+                                                stylingMode="outlined"
+                                                disabled={!canModify || saving}
+                                                onClick={() => setShowAssignForm(true)}
                                             />
-                                        ) : null
-                                    }
-                                />
-                            </SysAdminPanel>
-                        ) : null}
+                                        ) : null}
+                                        <Button
+                                            text="Revocar"
+                                            type="danger"
+                                            stylingMode="outlined"
+                                            disabled={!canRevoke || saving}
+                                            onClick={() => void handleRevoke()}
+                                        />
+                                    </SysAdminPanelFooter>
+                                </SysAdminPanel>
+                            ) : null}
 
-                        {showPutForm ? (
-                            <SysAdminPanel className="shrink-0">
-                                <SysAdminPanelHeader
-                                    title={license ? 'Asignar / reemplazar licencia' : 'Alta de licencia'}
-                                    description="Definir nueva licencia"
-                                />
-                                <SysAdminPanelBody>
-                                    <Form
-                                        ref={formRef}
-                                        formData={formData}
-                                        onFieldDataChanged={(e) => {
-                                            if (!e.dataField) return;
-                                            setFormData((prev) => {
-                                                const next = { ...prev } as any;
-                                                const path = String(e.dataField).split('.');
-                                                if (path.length === 1) {
-                                                    next[path[0]] = e.value;
-                                                } else if (path.length === 2) {
-                                                    next[path[0]] = { ...next[path[0]], [path[1]]: e.value };
-                                                }
-                                                return next;
-                                            });
-                                        }}
-                                        labelLocation="top"
-                                        colCount={2}
-                                        disabled={!canModify}
-                                    >
-                                        <GroupItem colCount={2} colSpan={2} caption="Plan y vigencia">
+                            {canPatchValidity && !showPutForm ? (
+                                <SysAdminPanel className="w-full shrink-0">
+                                    <SysAdminPanelHeader
+                                        title="Vigencia"
+                                        description="Ajustá fechas y días de gracia sin reemplazar el plan."
+                                    />
+                                    <SysAdminPanelBody>
+                                        <Form
+                                            ref={validityFormRef}
+                                            formData={validityData}
+                                            onFieldDataChanged={(e) => {
+                                                if (!e.dataField) return;
+                                                setValidityData((prev) => ({
+                                                    ...prev,
+                                                    [e.dataField as string]: e.value,
+                                                }));
+                                            }}
+                                            labelLocation="top"
+                                            colCount={3}
+                                        >
                                             <SimpleItem
-                                                dataField="plan"
-                                                editorType="dxSelectBox"
-                                                isRequired
+                                                dataField="validFrom"
+                                                editorType="dxDateBox"
                                                 editorOptions={{
-                                                    dataSource: LICENSE_PLANS,
-                                                    displayExpr: 'name',
-                                                    valueExpr: 'id',
-                                                    searchEnabled: true,
+                                                    type: 'date',
+                                                    displayFormat: 'yyyy-MM-dd',
+                                                    dateSerializationFormat: 'yyyy-MM-dd',
+                                                    openOnFieldClick: true,
                                                 }}
                                             >
-                                                <Label text="Plan" />
+                                                <Label text="Desde" />
                                             </SimpleItem>
                                             <SimpleItem
-                                                dataField="catalogVersionId"
-                                                editorType="dxSelectBox"
+                                                dataField="validUntil"
+                                                editorType="dxDateBox"
                                                 editorOptions={{
-                                                    dataSource: publishedCatalogVersions,
-                                                    displayExpr: 'code',
-                                                    valueExpr: 'id',
-                                                    searchEnabled: true,
+                                                    type: 'date',
+                                                    displayFormat: 'yyyy-MM-dd',
+                                                    dateSerializationFormat: 'yyyy-MM-dd',
+                                                    openOnFieldClick: true,
                                                     showClearButton: true,
-                                                    disabled: loadingCatalogVersions,
-                                                    placeholder: loadingCatalogVersions
-                                                        ? 'Cargando catálogo…'
-                                                        : 'Automático (última published)',
-                                                    noDataText: isSuperAdmin
-                                                        ? 'No hay versiones published'
-                                                        : 'Solo superadmin puede listar el catálogo',
                                                 }}
                                             >
-                                                <Label text="Versión de catálogo (pin)" />
+                                                <Label text="Hasta" />
                                             </SimpleItem>
-                                            <SimpleItem dataField="graceDays" editorType="dxNumberBox" editorOptions={{ min: 0, showSpinButtons: true }}>
+                                            <SimpleItem
+                                                dataField="graceDays"
+                                                editorType="dxNumberBox"
+                                                editorOptions={{ min: 0, showSpinButtons: true }}
+                                            >
                                                 <Label text="Días de gracia" />
                                             </SimpleItem>
-                                            <SimpleItem dataField="validFrom" editorType="dxDateBox" editorOptions={{ type: 'date', displayFormat: 'yyyy-MM-dd', dateSerializationFormat: 'yyyy-MM-dd', openOnFieldClick: true, showClearButton: true }}>
-                                                <Label text="Válida desde (omitir = ya vigente)" />
-                                            </SimpleItem>
-                                            <SimpleItem dataField="validUntil" editorType="dxDateBox" editorOptions={{ type: 'date', displayFormat: 'yyyy-MM-dd', dateSerializationFormat: 'yyyy-MM-dd', openOnFieldClick: true, showClearButton: true }} colSpan={2}>
-                                                <Label text="Válida hasta (vacío = sin vencimiento)" />
-                                            </SimpleItem>
-                                        </GroupItem>
+                                        </Form>
+                                    </SysAdminPanelBody>
+                                    <SysAdminPanelFooter>
+                                        <Button
+                                            text="Guardar vigencia"
+                                            type="default"
+                                            disabled={!canModify || saving}
+                                            onClick={() => void handlePatchValidity()}
+                                        />
+                                    </SysAdminPanelFooter>
+                                </SysAdminPanel>
+                            ) : null}
 
-                                        <GroupItem colCount={2} colSpan={2} caption="Overrides de módulos">
-                                            {PRODUCT_MODULES.map((mod) => (
+                            {!license && !showAssignForm ? (
+                                <SysAdminPanel className="w-full min-h-[280px] shrink-0">
+                                    <SysAdminEmptyState
+                                        icon="lock"
+                                        title="Sin licencia"
+                                        description={`${companyTitle} no tiene licencia asignada. Sin ella, el acceso queda bloqueado.`}
+                                        action={
+                                            canModify ? (
+                                                <Button
+                                                    text="Asignar licencia"
+                                                    type="default"
+                                                    onClick={() => {
+                                                        setFormData(emptyForm());
+                                                        setShowAssignForm(true);
+                                                    }}
+                                                />
+                                            ) : null
+                                        }
+                                    />
+                                </SysAdminPanel>
+                            ) : null}
+
+                            {showPutForm ? (
+                                <SysAdminPanel className="w-full shrink-0">
+                                    <SysAdminPanelHeader
+                                        title={license ? 'Reemplazar licencia' : 'Asignar licencia'}
+                                        description={`Definí plan, vigencia y overrides para ${companyTitle}.`}
+                                    />
+                                    <SysAdminPanelBody>
+                                        <Form
+                                            ref={formRef}
+                                            formData={formData}
+                                            onFieldDataChanged={(e) => {
+                                                if (!e.dataField) return;
+                                                setFormData((prev) => {
+                                                    const next = { ...prev } as any;
+                                                    const path = String(e.dataField).split('.');
+                                                    if (path.length === 1) {
+                                                        next[path[0]] = e.value;
+                                                    } else if (path.length === 2) {
+                                                        next[path[0]] = {
+                                                            ...next[path[0]],
+                                                            [path[1]]: e.value,
+                                                        };
+                                                    }
+                                                    return next;
+                                                });
+                                            }}
+                                            labelLocation="top"
+                                            colCount={2}
+                                            disabled={!canModify}
+                                        >
+                                            <GroupItem colCount={2} colSpan={2} caption="Plan y vigencia">
                                                 <SimpleItem
-                                                    key={mod.id}
-                                                    dataField={`moduleOverrides.${mod.id}`}
+                                                    dataField="plan"
                                                     editorType="dxSelectBox"
+                                                    isRequired
                                                     editorOptions={{
-                                                        dataSource: [
-                                                            { id: null, name: 'Sin override' },
-                                                            { id: true, name: 'Forzar ON' },
-                                                            { id: false, name: 'Forzar OFF' },
-                                                        ],
+                                                        dataSource: LICENSE_PLANS,
                                                         displayExpr: 'name',
                                                         valueExpr: 'id',
+                                                        searchEnabled: true,
                                                     }}
                                                 >
-                                                    <Label text={mod.name} />
+                                                    <Label text="Plan" />
                                                 </SimpleItem>
-                                            ))}
-                                        </GroupItem>
-
-                                        <GroupItem colCount={3} colSpan={2} caption="Overrides de cuotas">
-                                            {QUOTA_CODES.map((q) => (
                                                 <SimpleItem
-                                                    key={q.id}
-                                                    dataField={`quotaOverrides.${q.id}`}
-                                                    editorType="dxNumberBox"
+                                                    dataField="catalogVersionId"
+                                                    editorType="dxSelectBox"
                                                     editorOptions={{
-                                                        min: 0,
-                                                        showSpinButtons: true,
+                                                        dataSource: publishedCatalogVersions,
+                                                        displayExpr: 'code',
+                                                        valueExpr: 'id',
+                                                        searchEnabled: true,
                                                         showClearButton: true,
-                                                        placeholder: 'Sin override',
+                                                        disabled: loadingCatalogVersions,
+                                                        placeholder: loadingCatalogVersions
+                                                            ? 'Cargando…'
+                                                            : 'Última publicada',
+                                                        noDataText: isSuperAdmin
+                                                            ? 'No hay versiones publicadas'
+                                                            : 'Solo superadmin puede listar el catálogo',
                                                     }}
                                                 >
-                                                    <Label text={q.name} />
+                                                    <Label text="Versión de catálogo" />
                                                 </SimpleItem>
-                                            ))}
-                                        </GroupItem>
-                                    </Form>
-                                </SysAdminPanelBody>
-                                <SysAdminPanelFooter>
-                                    {license && license.status !== 'revoked' ? (
+                                                <SimpleItem
+                                                    dataField="graceDays"
+                                                    editorType="dxNumberBox"
+                                                    editorOptions={{ min: 0, showSpinButtons: true }}
+                                                >
+                                                    <Label text="Días de gracia" />
+                                                </SimpleItem>
+                                                <SimpleItem
+                                                    dataField="validFrom"
+                                                    editorType="dxDateBox"
+                                                    editorOptions={{
+                                                        type: 'date',
+                                                        displayFormat: 'yyyy-MM-dd',
+                                                        dateSerializationFormat: 'yyyy-MM-dd',
+                                                        openOnFieldClick: true,
+                                                        showClearButton: true,
+                                                    }}
+                                                >
+                                                    <Label text="Desde" />
+                                                </SimpleItem>
+                                                <SimpleItem
+                                                    dataField="validUntil"
+                                                    editorType="dxDateBox"
+                                                    editorOptions={{
+                                                        type: 'date',
+                                                        displayFormat: 'yyyy-MM-dd',
+                                                        dateSerializationFormat: 'yyyy-MM-dd',
+                                                        openOnFieldClick: true,
+                                                        showClearButton: true,
+                                                    }}
+                                                    colSpan={2}
+                                                >
+                                                    <Label text="Hasta" />
+                                                </SimpleItem>
+                                            </GroupItem>
+
+                                            <GroupItem colCount={2} colSpan={2} caption="Módulos">
+                                                {PRODUCT_MODULES.map((mod) => (
+                                                    <SimpleItem
+                                                        key={mod.id}
+                                                        dataField={`moduleOverrides.${mod.id}`}
+                                                        editorType="dxSelectBox"
+                                                        editorOptions={{
+                                                            dataSource: [
+                                                                { id: null, name: 'Heredar del plan' },
+                                                                { id: true, name: 'Forzar activo' },
+                                                                { id: false, name: 'Forzar inactivo' },
+                                                            ],
+                                                            displayExpr: 'name',
+                                                            valueExpr: 'id',
+                                                        }}
+                                                    >
+                                                        <Label text={mod.name} />
+                                                    </SimpleItem>
+                                                ))}
+                                            </GroupItem>
+
+                                            <GroupItem colCount={3} colSpan={2} caption="Cuotas">
+                                                {QUOTA_CODES.map((q) => (
+                                                    <SimpleItem
+                                                        key={q.id}
+                                                        dataField={`quotaOverrides.${q.id}`}
+                                                        editorType="dxNumberBox"
+                                                        editorOptions={{
+                                                            min: 0,
+                                                            showSpinButtons: true,
+                                                            showClearButton: true,
+                                                            placeholder: 'Heredar',
+                                                        }}
+                                                    >
+                                                        <Label text={q.name} />
+                                                    </SimpleItem>
+                                                ))}
+                                            </GroupItem>
+                                        </Form>
+                                    </SysAdminPanelBody>
+                                    <SysAdminPanelFooter>
+                                        {license && license.status !== 'revoked' ? (
+                                            <Button
+                                                text="Cancelar"
+                                                stylingMode="text"
+                                                disabled={saving}
+                                                onClick={() => {
+                                                    setFormData(contractToForm(license));
+                                                    setShowAssignForm(false);
+                                                }}
+                                            />
+                                        ) : null}
                                         <Button
-                                            text="Cancelar"
-                                            stylingMode="text"
-                                            disabled={saving}
-                                            onClick={() => {
-                                                setFormData(contractToForm(license));
-                                                setShowAssignForm(false);
-                                            }}
+                                            text={license ? 'Reemplazar licencia' : 'Asignar licencia'}
+                                            type="default"
+                                            disabled={!canModify || saving}
+                                            onClick={() => void handleSavePut()}
                                         />
-                                    ) : null}
-                                    <Button
-                                        text={license ? 'Reemplazar licencia' : 'Asignar licencia'}
-                                        type="default"
-                                        disabled={!canModify || saving}
-                                        onClick={() => void handleSavePut()}
-                                    />
-                                </SysAdminPanelFooter>
-                            </SysAdminPanel>
-                        ) : null}
-                    </>
-                )}
+                                    </SysAdminPanelFooter>
+                                </SysAdminPanel>
+                            ) : null}
+                        </>
+                    )}
                 </div>
             </div>
         </div>
@@ -706,10 +866,8 @@ function LicensesClientInner() {
 
 export default function LicensesClient() {
     return (
-        <div className="h-full min-h-0 w-full">
-            <Suspense fallback={<SysAdminLoadingState label="Cargando…" />}>
-                <LicensesClientInner />
-            </Suspense>
-        </div>
+        <Suspense fallback={<SysAdminLoadingState label="Cargando…" />}>
+            <LicensesClientInner />
+        </Suspense>
     );
 }

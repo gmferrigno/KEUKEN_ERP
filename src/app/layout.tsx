@@ -1,7 +1,7 @@
 import "@/lib/erp-api-client.setup";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DxConfigProvider } from "@/contexts/DxConfigProvider";
-import { LocaleProvider } from "@/contexts/LocaleContext";
+import { LocaleProvider } from "@repo/i18n";
 import { BrandProvider, getBrandConfig, getDefaultDeployConfig } from "@repo/ui/brand";
 import type { Metadata } from "next";
 import './globals.css';
@@ -35,7 +35,7 @@ export default function RootLayout({
         className={`antialiased`}
       >
         <DxConfigProvider>
-          <LocaleProvider>
+          <LocaleProvider app="erp">
             <AuthProvider>
               <BrandProvider deploy={deploy}>
                 {children}

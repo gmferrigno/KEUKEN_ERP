@@ -4,7 +4,7 @@ import { RecoveryProvider } from '@/contexts/RecoveryContext';
 import { ThemeProvider } from '@repo/ui/theme';
 import { DeployBadge } from '@repo/ui/brand';
 import { Box, Item } from 'devextreme-react/box';
-import DevExtremeIntlBridge from '../lib/locale/localeHandler';
+import DevExtremeIntlBridge from '@repo/i18n/devextreme';
 import { getAppRoutes } from '../lib/routes/getRoutes';
 import Footer from './components/layout/customFooter';
 import Header from './components/layout/customHeader';
