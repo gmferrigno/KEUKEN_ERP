@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'fs';
 const UI_DX_DIR = resolve(process.cwd(), '../../packages/ui/src/theme/dx');
 
 export async function GET(
-    _req: NextRequest,
+    req: NextRequest,
     { params }: { params: Promise<{ filename: string }> }
 ) {
     const { filename } = await params;
@@ -21,11 +21,15 @@ export async function GET(
     }
 
     const css = readFileSync(filePath, 'utf-8');
+    const isVersionedProd =
+        process.env.NODE_ENV === 'production' && req.nextUrl.searchParams.has('v');
 
     return new NextResponse(css, {
         headers: {
             'Content-Type': 'text/css; charset=utf-8',
-            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Cache-Control': isVersionedProd
+                ? 'public, max-age=31536000, immutable'
+                : 'no-cache',
         },
     });
 }
