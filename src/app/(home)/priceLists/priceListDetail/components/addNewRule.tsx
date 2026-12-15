@@ -1,16 +1,19 @@
 'use client';
 
 import { priceListsService } from '@repo/erp-services/priceLists/priceLists.service';
-import { productsService } from '@repo/erp-services/product_services/products.service';
-import { itemsService } from '@repo/erp-services/product_services/items.service';
-import { IFPriceListItemCreate } from "@repo/api-contracts/erp";
-import { IFOptionItem } from "@repo/api-contracts/erp";
+import { IFPriceListItemCreate } from '@repo/api-contracts/erp';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, SelectBox } from '@repo/devextreme';
 import { NumberBox } from 'devextreme-react/number-box';
 import { Popup } from 'devextreme-react/popup';
 import notify from 'devextreme/ui/notify';
 import { useEffect, useState } from 'react';
+import {
+    ensureCatalog,
+    useCatalogPackagingLevels,
+} from '@repo/store';
+import ProductOptionsSelect from '@repo/domain-ui/products/shared/components/ProductOptionsSelect';
+import ItemOptionsSelect from '@repo/domain-ui/products/shared/components/ItemOptionsSelect';
 
 interface AddNewRuleProps {
     isOpen: boolean;
@@ -23,22 +26,26 @@ interface AddNewRuleProps {
     };
 }
 
-export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, initialData }: AddNewRuleProps) {
+export default function AddNewRule({
+    isOpen,
+    onClose,
+    onSuccess,
+    pricelistId,
+    initialData,
+}: AddNewRuleProps) {
     const { token, currentCompany } = useAuth();
+    const packagingLevels = useCatalogPackagingLevels();
 
     const [productId, setProductId] = useState('');
     const [itemId, setItemId] = useState('');
     const [type, setType] = useState('regular');
     const [minQuantity, setMinQuantity] = useState<number>(1);
-    const [breakpointPackagingLevelCode, setBreakpointPackagingLevelCode] = useState('UNIDAD');
+    const [breakpointPackagingLevelCode, setBreakpointPackagingLevelCode] =
+        useState('UNIDAD');
     const [base, setBase] = useState('fixed');
     const [priceTarget, setPriceTarget] = useState<number>(0);
     const [marginOverCost, setMarginOverCost] = useState<number>(0);
     const [loading, setLoading] = useState(false);
-
-    const [products, setProducts] = useState<IFOptionItem[]>([]);
-    const [items, setItems] = useState<IFOptionItem[]>([]);
-    const [packagingLevels, setPackagingLevels] = useState<any[]>([]);
 
     useEffect(() => {
         if (isOpen) {
@@ -50,54 +57,9 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
             setBase('fixed');
             setPriceTarget(initialData?.priceTarget || 0);
             setMarginOverCost(0);
+            void ensureCatalog('packagingLevels').catch(console.error);
         }
-    }, [isOpen]);
-
-    useEffect(() => {
-        const fetchProducts = async () => {
-            if (!isOpen || !token || !currentCompany?.id) return;
-            try {
-                const res = await productsService.getOptions(currentCompany.id, { limit: 200, active: true }, token);
-                setProducts(res.items);
-            } catch (err) {
-                console.error("Error loading products:", err);
-            }
-        };
-        fetchProducts();
-
-        const fetchPackagingLevels = async () => {
-            if (!isOpen || !token) return;
-            try {
-                const res = await productsService.getPackagingLevels(token);
-                setPackagingLevels(res);
-            } catch (err) {
-                console.error("Error loading packaging levels:", err);
-            }
-        };
-        fetchPackagingLevels();
-    }, [isOpen, token, currentCompany]);
-
-    useEffect(() => {
-        const fetchItems = async () => {
-            if (!isOpen || !token || !currentCompany?.id || !productId) {
-                setItems([]);
-                return;
-            }
-            try {
-                const res = await itemsService.getOptions(currentCompany.id, { limit: 200, active: true, productId }, token);
-                const fetchedItems = res.items || [];
-                if (!initialData) {
-                    const defaultOption: IFOptionItem = { id: '', label: 'Utilizar Producto' };
-                    setItems([defaultOption, ...fetchedItems]);
-                } else {
-                    setItems(fetchedItems);
-                }
-            } catch (err) {
-                console.error("Error loading items:", err);
-            }
-        };
-        fetchItems();
-    }, [isOpen, token, currentCompany, productId, initialData]);
+    }, [isOpen, initialData]);
 
     const handleCreate = async () => {
         if (!pricelistId || !productId || !type || !base) {
@@ -121,7 +83,9 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
                 breakpointPackagingLevelCode,
                 base,
                 priceTarget,
-                ...(base === 'cost' ? { marginOverCost: Number(marginOverCost) || 0 } : {}),
+                ...(base === 'cost'
+                    ? { marginOverCost: Number(marginOverCost) || 0 }
+                    : {}),
             };
 
             await priceListsService.addRule(data, token);
@@ -155,62 +119,74 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
         >
             <div className="flex flex-col gap-4 p-2">
                 <div className="flex flex-col gap-2">
-                    <label className="text-sm font-medium text-main/80">Producto *</label>
-                    <SelectBox
-                        items={products}
-                        valueExpr="id"
-                        displayExpr="label"
-                        value={productId}
+                    <label className="text-sm font-medium text-main/80">
+                        Producto *
+                    </label>
+                    <ProductOptionsSelect
+                        token={token}
+                        companyId={currentCompany?.id}
+                        value={productId || null}
                         onValueChanged={(e) => {
-                            setProductId(e.value);
+                            if (!e.event) return;
+                            setProductId(e.value ? String(e.value) : '');
                             setItemId('');
                         }}
                         placeholder="Seleccione un producto..."
-                        searchEnabled={true}
                         readOnly={!!initialData?.productId}
-                        stylingMode="filled"
-                        dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
+                        dropDownOptions={{
+                            wrapperAttr: { class: 'popup-menu-container' },
+                        }}
                         width="100%"
                     />
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <label className="text-sm font-medium text-main/80">Item (Opcional)</label>
-                    <SelectBox
-                        items={items}
-                        valueExpr="id"
-                        displayExpr="label"
-                        value={itemId}
-                        onValueChanged={(e) => setItemId(e.value)}
-                        placeholder="Seleccione un item..."
-                        searchEnabled={true}
-                        stylingMode="filled"
-                        dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
-                        width="100%"
+                    <label className="text-sm font-medium text-main/80">
+                        Item (Opcional)
+                    </label>
+                    <ItemOptionsSelect
+                        token={token}
+                        companyId={currentCompany?.id}
+                        productId={productId || null}
+                        value={itemId || null}
+                        onValueChanged={(e) => {
+                            if (!e.event) return;
+                            setItemId(e.value ? String(e.value) : '');
+                        }}
+                        placeholder="Vacío = usar producto completo"
                         disabled={!productId}
+                        showClearButton
+                        dropDownOptions={{
+                            wrapperAttr: { class: 'popup-menu-container' },
+                        }}
+                        width="100%"
                     />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm font-medium text-main/80">Tipo *</label>
+                        <label className="text-sm font-medium text-main/80">
+                            Tipo *
+                        </label>
                         <SelectBox
-                            items={[
-                                { id: 'regular', name: 'Regular' },
-                            ]}
+                            items={[{ id: 'regular', name: 'Regular' }]}
                             valueExpr="id"
                             displayExpr="name"
                             readOnly
                             value={type}
                             onValueChanged={(e) => setType(e.value)}
                             stylingMode="filled"
-                            dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
+                            dropDownOptions={{
+                                wrapperAttr: { class: 'popup-menu-container' },
+                            }}
                             width="100%"
                         />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm font-medium text-main/80">Cantidad Mínima *</label>
+                        <label className="text-sm font-medium text-main/80">
+                            Cantidad Mínima *
+                        </label>
                         <NumberBox
                             value={minQuantity}
                             onValueChanged={(e) => setMinQuantity(e.value)}
@@ -222,24 +198,32 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm font-medium text-main/80">Nivel de Empaque *</label>
+                        <label className="text-sm font-medium text-main/80">
+                            Nivel de Empaque *
+                        </label>
                         <SelectBox
                             items={packagingLevels}
                             valueExpr="code"
                             displayExpr="name"
                             value={breakpointPackagingLevelCode}
-                            onValueChanged={(e) => setBreakpointPackagingLevelCode(e.value)}
+                            onValueChanged={(e) =>
+                                setBreakpointPackagingLevelCode(e.value)
+                            }
                             placeholder="Seleccione un nivel..."
                             searchEnabled={true}
                             stylingMode="filled"
-                            dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
+                            dropDownOptions={{
+                                wrapperAttr: { class: 'popup-menu-container' },
+                            }}
                             width="100%"
                         />
                     </div>
 
                     <div className="flex gap-2">
                         <div className="flex-1 flex flex-col gap-2">
-                            <label className="text-sm font-medium text-main/80">Base *</label>
+                            <label className="text-sm font-medium text-main/80">
+                                Base *
+                            </label>
                             <SelectBox
                                 items={[
                                     { id: 'fixed', name: 'Fijo (Fixed)' },
@@ -250,16 +234,24 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
                                 value={base}
                                 onValueChanged={(e) => setBase(e.value)}
                                 stylingMode="filled"
-                                dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
+                                dropDownOptions={{
+                                    wrapperAttr: {
+                                        class: 'popup-menu-container',
+                                    },
+                                }}
                                 width="100%"
                             />
                         </div>
                         {base === 'cost' && (
                             <div className="flex-1 flex flex-col gap-2">
-                                <label className="text-sm font-medium text-main/80">Margen (%) *</label>
+                                <label className="text-sm font-medium text-main/80">
+                                    Margen (%) *
+                                </label>
                                 <NumberBox
                                     value={marginOverCost}
-                                    onValueChanged={(e) => setMarginOverCost(e.value)}
+                                    onValueChanged={(e) =>
+                                        setMarginOverCost(e.value)
+                                    }
                                     min={0}
                                     format="#,##0.00"
                                     showSpinButtons={true}
@@ -271,7 +263,9 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <label className="text-sm font-medium text-main/80">Precio Objetivo *</label>
+                        <label className="text-sm font-medium text-main/80">
+                            Precio Objetivo *
+                        </label>
                         <NumberBox
                             value={priceTarget}
                             onValueChanged={(e) => setPriceTarget(e.value)}
@@ -291,7 +285,7 @@ export default function AddNewRule({ isOpen, onClose, onSuccess, pricelistId, in
                         disabled={loading}
                     />
                     <Button
-                        text={loading ? "Guardando..." : "Crear Regla"}
+                        text={loading ? 'Guardando...' : 'Crear Regla'}
                         type="default"
                         stylingMode="contained"
                         onClick={handleCreate}
