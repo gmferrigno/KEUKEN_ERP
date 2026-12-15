@@ -108,7 +108,7 @@ export const DeleteClusterModal: React.FC<DeleteClusterModalProps> = ({
                     stylingMode="contained"
                     onClick={handleDelete}
                     disabled={isDeleting}
-                    className="shadow-lg !text-main"
+                    className="shadow-lg"
                 />
             </ToolbarItem>
         </Popup>

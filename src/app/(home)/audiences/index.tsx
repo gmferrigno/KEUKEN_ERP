@@ -22,6 +22,7 @@ export const AudiencesClient = () => {
         <GenericTabs
             tabs={tabs}
             defaultTabId="customerClusters"
+            syncHash
         />
     );
 };

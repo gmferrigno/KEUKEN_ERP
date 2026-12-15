@@ -136,10 +136,10 @@ export default function DeleteAccount({ isOpen, onClose, accountId }: DeleteAcco
                 >
                     <div className="flex items-center justify-center gap-2">
                         {loading
-                            ? <i className="dx-icon-refresh text-sm animate-spin text-variant" />
-                            : <i className="dx-icon-trash text-sm text-variant" />
+                            ? <i className="dx-icon-refresh text-sm animate-spin" />
+                            : <i className="dx-icon-trash text-sm" />
                         }
-                        <p className="text-sm text-variant!">
+                        <p className="text-sm">
                             {loading ? 'Eliminando...' : 'Eliminar Cuenta'}
                         </p>
                     </div>

@@ -142,7 +142,6 @@ const LocationDeletion = ({ visible, onHiding, onHidden, location, onSuccess, wa
                     stylingMode="contained"
                     onClick={handleDelete}
                     disabled={loading || !isConfirmed}
-                    className="!text-white"
                 />
             </ToolbarItem>
         </Popup>

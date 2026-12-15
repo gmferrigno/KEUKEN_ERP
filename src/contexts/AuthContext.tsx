@@ -153,9 +153,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const profileRefreshSeq = useRef(0);
     const unauthorizedHandlingRef = useRef(false);
     const passwordChangeHandlingRef = useRef(false);
+    const crossTabSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const router = useRouter();
     const pathname = usePathname();
+    const pathnameRef = useRef(pathname);
+    pathnameRef.current = pathname;
 
     const applyAccessTokenLocally = useCallback((accessToken: string, expiresIn?: number) => {
         setClientAuthToken(accessToken);
@@ -431,6 +434,166 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void restoreSession();
     }, [tryRefreshSession]);
 
+    /** Hidrata o limpia sesión cuando otra pestaña escribe/borra claves de auth en localStorage. */
+    const applyCrossTabSessionSnapshot = useCallback(() => {
+        const storedToken = getToken();
+        const userDataRaw = localStorage.getItem('userData');
+        const path = pathnameRef.current;
+        const isExemptPath =
+            path.startsWith('/login') ||
+            path.startsWith('/activate') ||
+            path.startsWith('/refused');
+
+        if (!storedToken || !userDataRaw) {
+            unauthorizedHandlingRef.current = false;
+            passwordChangeHandlingRef.current = false;
+            setIsAuthenticated(false);
+            setMustChangePassword(false);
+            setToken('');
+            setUser(null);
+            setProfileContext(null);
+            setCompanyLicense(null);
+            setPermissions(undefined);
+            setEffectiveScopes([]);
+            setCompanies([]);
+            setCurrentCompany(null);
+            setLoading(false);
+            if (!isExemptPath) {
+                router.replace('/login');
+            }
+            return;
+        }
+
+        let parsedUser: IFUser;
+        try {
+            parsedUser = JSON.parse(userDataRaw) as IFUser;
+        } catch {
+            return;
+        }
+
+        setToken(storedToken);
+        setUser(parsedUser);
+
+        if (localStorage.getItem(MUST_CHANGE_PASSWORD_KEY) === '1') {
+            setMustChangePassword(true);
+            setIsAuthenticated(false);
+            setLoading(false);
+            if (!path.startsWith('/login')) {
+                router.replace('/login');
+            }
+            return;
+        }
+
+        const savedProfileContext = localStorage.getItem('profileContext');
+        const savedCompanyLicense = localStorage.getItem('companyLicense');
+        const savedCompanies = localStorage.getItem('companies');
+        const savedCurrentCompany = localStorage.getItem('currentCompany');
+
+        let parsedProfileContext: IFProfileContext | null = null;
+        if (savedProfileContext) {
+            try {
+                parsedProfileContext = JSON.parse(savedProfileContext) as IFProfileContext;
+                setProfileContext(parsedProfileContext);
+            } catch {
+                parsedProfileContext = null;
+            }
+        } else {
+            setProfileContext(null);
+        }
+
+        let restoredLicense: TFMeLicenseField | null = null;
+        if (savedCompanyLicense) {
+            try {
+                restoredLicense = JSON.parse(savedCompanyLicense) as TFMeLicenseField;
+            } catch {
+                restoredLicense = null;
+            }
+        } else if (parsedProfileContext?.license) {
+            restoredLicense = parsedProfileContext.license;
+        }
+        setCompanyLicense(restoredLicense);
+
+        let parsedCompanies: ICompany[] = [];
+        if (savedCompanies) {
+            try {
+                parsedCompanies = JSON.parse(savedCompanies) as ICompany[];
+            } catch {
+                parsedCompanies = [];
+            }
+        }
+        const fromMe = companiesFromProfile(parsedProfileContext);
+        if (fromMe.length > 0) {
+            parsedCompanies = fromMe;
+        }
+        setCompanies(parsedCompanies);
+
+        let activeCompany: ICompany | null = null;
+        if (savedCurrentCompany) {
+            try {
+                const parsed = JSON.parse(savedCurrentCompany) as ICompany;
+                activeCompany =
+                    parsedCompanies.find((c) => String(c.id) === String(parsed.id)) || parsed;
+            } catch {
+                activeCompany = null;
+            }
+        }
+        if (!activeCompany) {
+            activeCompany = pickSessionCompany(parsedCompanies, {
+                previousId: localStorage.getItem('previousCompanyId'),
+                operationalId: parsedProfileContext?.operationalCompanyId,
+            });
+        }
+        setCurrentCompany(activeCompany);
+
+        const calculatedPermissions = buildEffectiveScopes(
+            parsedProfileContext,
+            parsedUser.roles || [],
+        );
+        setEffectiveScopes(calculatedPermissions);
+        setPermissions(mapPermissionsToFrontend(calculatedPermissions));
+
+        unauthorizedHandlingRef.current = false;
+        passwordChangeHandlingRef.current = false;
+        setMustChangePassword(false);
+        setIsAuthenticated(true);
+        setLoading(false);
+
+        if (path.startsWith('/login')) {
+            router.replace('/');
+        }
+    }, [router]);
+
+    useEffect(() => {
+        const SESSION_SYNC_KEYS = new Set([
+            'authToken',
+            'userData',
+            MUST_CHANGE_PASSWORD_KEY,
+            'profileContext',
+            'companies',
+            'currentCompany',
+        ]);
+
+        const onStorage = (event: StorageEvent) => {
+            if (!event.key || !SESSION_SYNC_KEYS.has(event.key)) return;
+            if (crossTabSyncTimerRef.current) {
+                clearTimeout(crossTabSyncTimerRef.current);
+            }
+            crossTabSyncTimerRef.current = setTimeout(() => {
+                crossTabSyncTimerRef.current = null;
+                applyCrossTabSessionSnapshot();
+            }, 50);
+        };
+
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('storage', onStorage);
+            if (crossTabSyncTimerRef.current) {
+                clearTimeout(crossTabSyncTimerRef.current);
+                crossTabSyncTimerRef.current = null;
+            }
+        };
+    }, [applyCrossTabSessionSnapshot]);
+
     useEffect(() => {
         if (loading) return;
         const isExemptPath =
@@ -439,6 +602,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             pathname.startsWith('/refused');
         if (mustChangePassword && !pathname.startsWith('/login')) {
             router.replace('/login');
+            return;
+        }
+        if (isAuthenticated && pathname.startsWith('/login') && !mustChangePassword) {
+            router.replace('/');
             return;
         }
         if (!isAuthenticated && !mustChangePassword && !isExemptPath) {

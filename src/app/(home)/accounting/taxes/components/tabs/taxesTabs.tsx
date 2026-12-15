@@ -34,6 +34,7 @@ export const TaxesTabs = () => {
         <GenericTabs
             tabs={tabs}
             defaultTabId="taxesList"
+            syncHash
         />
     );
 };

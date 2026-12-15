@@ -73,7 +73,7 @@ export const DeleteMembersModal: React.FC<DeleteMembersModalProps> = ({
                     stylingMode="contained"
                     onClick={onConfirm}
                     disabled={isDeleting || count === 0}
-                    className="shadow-lg !text-main"
+                    className="shadow-lg"
                 />
             </ToolbarItem>
         </Popup>

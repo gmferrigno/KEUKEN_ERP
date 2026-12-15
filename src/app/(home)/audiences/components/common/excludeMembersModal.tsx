@@ -70,7 +70,7 @@ export const ExcludeMembersModal: React.FC<ExcludeMembersModalProps> = ({
                     stylingMode="contained"
                     onClick={onConfirm}
                     disabled={isExcluding || count === 0}
-                    className="shadow-lg !text-main"
+                    className="shadow-lg"
                 />
             </ToolbarItem>
         </Popup>

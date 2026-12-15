@@ -46,6 +46,7 @@ export const ConfigurationsTabs = () => {
         <GenericTabs
             tabs={tabs}
             defaultTabId="logisticProfiles"
+            syncHash
         />
     );
 };

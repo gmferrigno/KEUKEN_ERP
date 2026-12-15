@@ -86,7 +86,6 @@ export default function DeletePriceListModal({ isOpen, onClose, onHidden, onSucc
                     stylingMode="contained"
                     onClick={handleDelete}
                     disabled={loading}
-                    className="!text-white"
                 />
             </ToolbarItem>
         </Popup>

@@ -40,6 +40,7 @@ export const StockTabs = () => {
         <GenericTabs
             tabs={tabs}
             defaultTabId="listByAll"
+            syncHash
         />
     );
 };

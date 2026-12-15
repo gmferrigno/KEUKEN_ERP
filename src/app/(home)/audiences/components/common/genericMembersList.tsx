@@ -234,7 +234,6 @@ export const GenericMembersList: React.FC<GenericMembersListProps> = ({
                             : `Seleccione ${plural} para eliminar`,
                         type: 'danger',
                         stylingMode: 'contained',
-                        elementAttr: { class: '!text-variant [&_.dx-icon]:!text-variant' },
                         disabled: count === 0 || isDeleting || isExcluding || isIncluding,
                         onClick: () => setIsDeleteModalOpen(true)
                     }

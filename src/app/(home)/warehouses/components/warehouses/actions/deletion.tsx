@@ -109,7 +109,6 @@ const WarehouseDeletion = ({ visible, onHiding, onHidden, warehouse, onSuccess }
                     stylingMode="contained"
                     onClick={handleDelete}
                     disabled={loading || !isConfirmed}
-                    className="!bg-red-600 !text-white"
                 />
             </ToolbarItem>
         </Popup>
