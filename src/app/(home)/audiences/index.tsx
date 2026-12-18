@@ -1,8 +1,7 @@
 'use client';
 
 import { GenericTabs, type ITabItem } from '@repo/custom-components';
-import CustomerMembersList from './components/tabs/customerMembersList';
-import ItemMembersList from './components/tabs/itemMembersList';
+import { CustomerMembersList, ItemMembersList } from '@repo/domain-ui/audiences';
 
 export const AudiencesClient = () => {
     const tabs: ITabItem[] = [

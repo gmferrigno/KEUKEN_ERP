@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import CustomerModal from "./components/actions/customerModal";
 import CustomerCreationWizard from "./components/actions/customerCreationWizard";
 import CustomerDetailModal from "./components/actions/customerDetailModal";
-import { ClusterManagerModal } from "@/app/(home)/audiences/components";
+import { ClusterManagerModal } from "@repo/domain-ui/audiences";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'customers-grid' });
 

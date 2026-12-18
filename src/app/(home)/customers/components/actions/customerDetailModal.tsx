@@ -7,7 +7,7 @@ import LoadIndicator from "devextreme-react/load-indicator";
 import { useEffect, useState, useCallback } from "react";
 import React from "react";
 import notify from "devextreme/ui/notify";
-import MetadataFieldsClient from "@/components/metadata/MetadataFieldsClient";
+import MetadataFieldsClient from "@repo/domain-ui/metadata/client";
 import { metadataService } from "@repo/erp-services/metadata.service";
 import CustomerPaymentTermsEffective from "./CustomerPaymentTermsEffective";
 

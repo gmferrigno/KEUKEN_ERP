@@ -1,5 +1,5 @@
 import SectionHeader from "../../components/section/sectionHeader";
-import MetadataClient from ".";
+import { MetadataCatalogClient as MetadataClient } from "@repo/domain-ui/providers";
 
 const MetadataPage = () => {
     return (

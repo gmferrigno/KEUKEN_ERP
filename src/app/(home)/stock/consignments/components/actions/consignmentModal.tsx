@@ -7,8 +7,12 @@ import Form, { SimpleItem } from "devextreme-react/form";
 import notify from "devextreme/ui/notify";
 import CustomStore from "devextreme/data/custom_store";
 import { consignmentsService } from "@repo/erp-services/consignments.service";
-import { itemsService } from "@repo/erp-services/product_services/items.service";
 import { customersService } from "@repo/erp-services/partners/customers.service";
+import {
+    ensureCatalog,
+    useCatalogItemOptions,
+    useCatalogStatus,
+} from "@repo/store";
 import { useAuth } from "@/contexts/AuthContext";
 import { getZeroTimeDate } from "@/app/lib/utils/prittier";
 
@@ -30,8 +34,23 @@ export default function ConsignmentModal({
     const { token, currentCompany } = useAuth();
     const [loading, setLoading] = useState(false);
     const formRef = useRef<any>(null);
-    const itemsCache = useRef<any[]>([]);
     const partnersCache = useRef<any[]>([]);
+
+    const allItemOptions = useCatalogItemOptions();
+    const itemOptionsStatus = useCatalogStatus("itemOptions");
+
+    useEffect(() => {
+        if (!isOpen || itemOptionsStatus !== "idle") return;
+        void ensureCatalog("itemOptions").catch((err) => {
+            console.error("Error ensuring itemOptions catalog:", err);
+            notify("Error al cargar items", "error", 3000);
+        });
+    }, [isOpen, itemOptionsStatus]);
+
+    const consignmentItems = useMemo(
+        () => allItemOptions.filter((item) => item.meta?.isConsignmentItem === true),
+        [allItemOptions]
+    );
 
     const [formData, setFormData] = useState<any>({
         itemId: "",
@@ -43,46 +62,6 @@ export default function ConsignmentModal({
         notes: "",
         serialNumberIds: [],
     });
-
-    const itemsDataSource = useMemo(() => {
-        return new CustomStore({
-            key: "id",
-            load: async (loadOptions: any) => {
-                if (!currentCompany?.id) {
-                    return { data: [], totalCount: 0 };
-                }
-                try {
-                    const params = {
-                        limit: 200,
-                        offset: loadOptions.skip || 0,
-                        q: loadOptions.searchValue || undefined,
-                    };
-                    const response = await itemsService.getOptions(currentCompany.id, params, token);
-                    const filteredItems = response.items;
-
-                    filteredItems.forEach(item => {
-                        if (!itemsCache.current.find(i => i.id === item.id)) {
-                            itemsCache.current.push(item);
-                        }
-                    });
-
-                    return {
-                        data: filteredItems,
-                        totalCount: response.metadata.totalItems
-                    };
-                } catch (error) {
-                    notify("Error al cargar items", "error", 3000);
-                    return { data: [], totalCount: 0 };
-                }
-            },
-            byKey: async (key: any) => {
-                if (!key) return null;
-                const found = itemsCache.current.find(i => i.id === key);
-                if (found) return found;
-                return { id: key };
-            }
-        });
-    }, [token, currentCompany]);
 
     const customersDataSource = useMemo(() => {
         return new CustomStore({
@@ -215,7 +194,7 @@ export default function ConsignmentModal({
                         label={{ text: "Artículo" }}
                         editorType="dxSelectBox"
                         editorOptions={{
-                            dataSource: itemsDataSource,
+                            dataSource: consignmentItems,
                             valueExpr: "id",
                             displayExpr: "label",
                             searchEnabled: true,

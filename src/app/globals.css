@@ -1,4 +1,5 @@
 @import "@repo/ui/styles.css";
+@source "../../../../packages/app-shell/src";
 @source "../../../../packages/map-core/src";
 @source "../../../../packages/ui/src";
 @source "../../../../packages/custom-components/src";

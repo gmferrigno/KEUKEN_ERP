@@ -7,7 +7,7 @@ import Form, { Item } from "devextreme-react/form";
 import LoadIndicator from "devextreme-react/load-indicator";
 import notify from "devextreme/ui/notify";
 import { useEffect, useRef, useState, useCallback } from "react";
-import MetadataFieldsClient from "@/components/metadata/MetadataFieldsClient";
+import MetadataFieldsClient from "@repo/domain-ui/metadata/client";
 import { metadataService } from "@repo/erp-services/metadata.service";
 import { countriesService } from "@repo/erp-services/location_services/countries.service";
 import { statesService } from "@repo/erp-services/location_services/states.service";

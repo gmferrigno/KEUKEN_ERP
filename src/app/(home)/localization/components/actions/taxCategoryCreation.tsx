@@ -106,10 +106,10 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
         try {
             if (initialData?.id) {
                 await taxCategoriesService.update(initialData.id, currentFormData, token, currentCompany?.id);
-                notify("Rubro de impuesto actualizado exitosamente", "success", 3000);
+                notify("Categoría fiscal actualizada exitosamente", "success", 3000);
             } else {
                 await taxCategoriesService.create(currentFormData, token, currentCompany?.id);
-                notify("Rubro de impuesto creado exitosamente", "success", 3000);
+                notify("Categoría fiscal creada exitosamente", "success", 3000);
             }
             onSuccess();
             onClose();
@@ -117,7 +117,7 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
             console.error("Error saving tax category:", error);
             const errorMessage = error instanceof Error && error.message
                 ? error.message
-                : "Error al guardar el rubro de impuesto";
+                : "Error al guardar la categoría fiscal";
             notify(errorMessage, "error", 3000);
         } finally {
             setLoading(false);
@@ -146,7 +146,7 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
                 <SimpleItem
                     dataField="taxCategoryCode"
                     visible={canUseTaxCategoryCodelist}
-                    label={{ text: "Código de Rubro" }}
+                    label={{ text: "Código UN (Categoría Fiscal)" }}
                     editorType="dxSelectBox"
                     editorOptions={{
                         dataSource: codelistOptions,
@@ -158,13 +158,13 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
                             </div>
                         ),
                         wrapItemText: true,
-                        placeholder: "Seleccione el código de rubro...",
+                        placeholder: "Seleccione el código UN (Ej: S)...",
                         searchEnabled: true,
                         stylingMode: 'filled',
                     }}
                     validationRules={
                         canUseTaxCategoryCodelist
-                            ? [{ type: 'required', message: "El código es obligatorio" }]
+                            ? [{ type: 'required', message: "El código UN es obligatorio" }]
                             : []
                     }
                 />
@@ -174,17 +174,18 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
                     label={{ text: "Nombre Local" }}
                     editorType="dxTextBox"
                     editorOptions={{
-                        placeholder: "Nombre local",
+                        placeholder: "Ej: IVA 21%",
                         valueChangeEvent: "blur",
                         stylingMode: 'filled',
                     }}
+                    validationRules={[{ type: 'required', message: "El nombre local es obligatorio" }]}
                 />
                 <SimpleItem
                     dataField="localLabel"
                     label={{ text: "Etiqueta Local" }}
                     editorType="dxTextBox"
                     editorOptions={{
-                        placeholder: "Etiqueta local (Ej: IVA)",
+                        placeholder: "Ej: Responsable Inscripto",
                         valueChangeEvent: "blur",
                         stylingMode: 'filled',
                     }}
@@ -197,8 +198,13 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
                         placeholder: "Ej: 21",
                         valueChangeEvent: "blur",
                         stylingMode: 'filled',
+                        min: 0,
                         format: "#0.00'%'",
                     }}
+                    validationRules={[
+                        { type: 'required', message: "La tasa de impuesto es obligatoria" },
+                        { type: 'range', min: 0, message: "La tasa debe ser mayor o igual a 0" },
+                    ]}
                 />
                 <SimpleItem
                     dataField="active"
@@ -222,7 +228,7 @@ const TaxCategoryCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initia
             hideOnOutsideClick={true}
             showCloseButton={true}
             showTitle={true}
-            title={initialData ? "Editar Rubro de Impuesto" : "Nuevo Rubro de Impuesto"}
+            title={initialData ? "Editar Categoría Fiscal" : "Nueva Categoría Fiscal"}
             width={600}
             height="auto"
             maxHeight="88vh"

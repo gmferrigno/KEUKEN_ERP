@@ -1,6 +1,7 @@
 'use client';
 
 import { Form, SimpleItem, Label, GroupItem } from 'devextreme-react/form';
+import { useAccess } from '@repo/access';
 import { Button } from '@repo/devextreme';
 import { Popup, Position, ToolbarItem } from 'devextreme-react/popup';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
@@ -31,6 +32,7 @@ function CompanyEditModal({
     currencies,
     onSave,
 }: CompanyEditModalProps) {
+    const { isSuperAdmin } = useAccess();
     const formRef = useRef<any>(null);
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState<any>(() => ({ ...emptyEditData }));
@@ -94,6 +96,7 @@ function CompanyEditModal({
                 <GroupItem colCount={2}>
                     <SimpleItem
                         dataField="id"
+                        visible={isSuperAdmin}
                         editorOptions={{
                             stylingMode: 'filled',
                             readOnly: true,
@@ -146,7 +149,7 @@ function CompanyEditModal({
                 </GroupItem>
             </Form>
         );
-    }, [company?.id, formData, currencies, currencyDisplayExpr]);
+    }, [company?.id, formData, currencies, currencyDisplayExpr, isSuperAdmin]);
 
     return (
         <Popup

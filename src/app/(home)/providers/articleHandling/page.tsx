@@ -1,6 +1,6 @@
 import React from 'react';
 import SectionHeader from "../../components/section/sectionHeader";
-import ConfigurationsTabs from "./components/tabs";
+import { ArticleHandlingTabs as ConfigurationsTabs } from "@repo/domain-ui/providers";
 
 const ProductConfigurationsPage = () => {
     return (

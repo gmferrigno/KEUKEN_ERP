@@ -113,12 +113,7 @@ const WarehouseCreation = ({ onSuccess, disabled }: WarehouseCreationProps) => {
                 width={36}
                 height={36}
                 disabled={disabled}
-                className="
-                    !bg-primary-900/30 hover:!bg-primary-900/60
-                    flex items-center justify-center !rounded-dx
-                    !border !border-primary-0/20 hover:!border-focus-300/60
-                    shadow-sm hover:shadow-black/5
-                    transition-all duration-300 group !p-0"
+                className="!bg-primary-900/30 hover:!bg-primary-900/60 flex items-center justify-center !rounded-dx !border !border-primary-0/20 hover:!border-focus-300/60 shadow-sm hover:shadow-black/5 transition-all duration-300 group !p-0"
                 stylingMode="text"
                 onClick={openPopup}
             >
