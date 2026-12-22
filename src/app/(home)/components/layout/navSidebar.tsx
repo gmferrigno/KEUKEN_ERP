@@ -220,10 +220,11 @@ const NavSidebar = ({ initialRoutes }: { initialRoutes: IAppRoute[] }) => {
 
   const handleNavigation = (route: any) => {
     if (route.items && route.items.length > 0) {
-      if (isCollapsed) {
+      const wasCollapsed = isCollapsed
+      if (wasCollapsed) {
         setIsCollapsed(false)
       }
-      toggleSubmenu(route.id, true)
+      toggleSubmenu(route.id, wasCollapsed)
     } else {
       router.push(route.path)
     }
