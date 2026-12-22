@@ -10,9 +10,17 @@ import { priceListsService } from '@repo/erp-services/priceLists/priceLists.serv
 import { currenciesService } from '@repo/erp-services/payments_services/currencies.service';
 import { listTypesService } from '@repo/erp-services/priceLists/listTypes.service';
 import { PRICE_LIST_STATES, PRICE_LIST_POPULATE_MODES, FIELD_LIMITS } from '@/app/lib/constants/common.constants';
+import { canDo } from '@repo/access';
+import { CATALOG_DRAWER_HOST_CLASS } from '@repo/domain-ui/products/components/drawers/constants';
 import { IFListType } from "@repo/api-contracts/erp";
 import { IFPriceListCreate } from "@repo/api-contracts/erp";
 import { IFOptionItem } from "@repo/api-contracts/erp";
+import ListTypeField from './listTypeField';
+
+const PRICE_LIST_VALIDATION_GROUP = 'priceListCreationForm';
+
+const isOutsideCatalogDrawer = (e: any) =>
+    !(e?.target as HTMLElement | undefined)?.closest?.(`.${CATALOG_DRAWER_HOST_CLASS}`);
 
 interface AddNewPriceListProps {
     isOpen: boolean;
@@ -22,7 +30,8 @@ interface AddNewPriceListProps {
 }
 
 export default function AddNewPriceList({ isOpen, onClose, onHidden, onSuccess }: AddNewPriceListProps) {
-    const { token, currentCompany } = useAuth();
+    const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
+    const canCreateListType = isSuperAdmin || (permissions ? canDo('modify', ['commercialPriceLists'], permissions) : false);
     const formRef = useRef<any>(null);
     const [loading, setLoading] = useState(false);
 
@@ -116,6 +125,21 @@ export default function AddNewPriceList({ isOpen, onClose, onHidden, onSuccess }
         }
     }, [isOpen, formData.companyId, handleCompanyChange, fetchSourcePricelists]);
 
+    const handleListTypeCreated = useCallback((created: IFListType) => {
+        setListTypes(prev => (prev.some(t => t.id === created.id) ? prev : [...prev, created]));
+    }, []);
+
+    const renderListTypeField = useCallback(() => (
+        <ListTypeField
+            listTypes={listTypes}
+            formData={formData}
+            formRef={formRef}
+            validationGroup={PRICE_LIST_VALIDATION_GROUP}
+            canCreate={canCreateListType}
+            onCreated={handleListTypeCreated}
+        />
+    ), [listTypes, formData, canCreateListType, handleListTypeCreated]);
+
     const handleSubmit = useCallback(async () => {
         const formInstance = formRef.current?.instance();
         const result = formInstance?.validate();
@@ -167,7 +191,7 @@ export default function AddNewPriceList({ isOpen, onClose, onHidden, onSuccess }
                 e.component.repaint();
             }}
             dragEnabled={false}
-            hideOnOutsideClick={true}
+            hideOnOutsideClick={isOutsideCatalogDrawer}
             showCloseButton={true}
             showTitle={true}
             title="Crear Nueva Lista de Precios"
@@ -180,6 +204,7 @@ export default function AddNewPriceList({ isOpen, onClose, onHidden, onSuccess }
                     ref={formRef}
                     formData={formData}
                     labelLocation="top"
+                    validationGroup={PRICE_LIST_VALIDATION_GROUP}
                     onFieldDataChanged={(e) => {
                         if (e.dataField === "populateMode") {
                             const isCopy = e.value === "copy_rules" || e.value === "copy_rules_remargin";
@@ -225,16 +250,9 @@ export default function AddNewPriceList({ isOpen, onClose, onHidden, onSuccess }
                         <SimpleItem
                             dataField="pricelistTypeId"
                             label={{ text: "Tipo de Lista" }}
-                            editorType="dxSelectBox"
-                            editorOptions={{
-                                items: listTypes,
-                                valueExpr: "id",
-                                displayExpr: "name",
-                                placeholder: "Seleccione...",
-                                searchEnabled: true,
-                                stylingMode: "filled",
-                            }}
-                            validationRules={[{ type: 'required', message: "El tipo de lista es obligatorio" }]}
+                            isRequired
+                            cssClass="[&_.dx-field-item-content]:!overflow-visible"
+                            render={renderListTypeField}
                         />
                         <SimpleItem
                             dataField="currencyId"
