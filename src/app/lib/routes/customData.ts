@@ -20,7 +20,7 @@ export type TRouteKey =
     'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'system' |
     'audit' | 'localization' | 'structure' | 'branches' | 'establishments' | 'logisticcenters' | 'audiences' | 'details' | 'mapa' | 'companies' | 'combos' |
     'sysadmin' | 'licenses' | 'firebird' |
-    'inbound-receipts' | 'packages' | 'issuance-config';
+    'inbound-receipts' | 'standard-price-sync' | 'packages' | 'issuance-config';
 
 export type TCustomDataRoutes = Record<TRouteKey, ICustomDataRoute>;
 
@@ -367,6 +367,11 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         icon: 'product',
         text: 'Recepciones de Entrada',
         position: 72
+    },
+    'standard-price-sync': {
+        icon: 'refresh',
+        text: 'Sincronización de Costos',
+        position: 74
     },
     packages: {
         icon: 'box',

@@ -261,6 +261,12 @@ export const ROUTES = [
     "routeKey": "metadata"
   },
   {
+    "id": "providers/standard-price-sync",
+    "parentId": "providers",
+    "path": "/providers/standard-price-sync",
+    "routeKey": "standard-price-sync"
+  },
+  {
     "id": "sales",
     "path": "/sales",
     "routeKey": "sales"
