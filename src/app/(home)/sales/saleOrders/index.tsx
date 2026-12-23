@@ -91,7 +91,7 @@ const SaleOrdersClient = () => {
         allowDetail: true,
         useIcons: true,
         onViewDetails: (data: any) => {
-            window.open(`/priceLists/saleOrderDetail?id=${data.id}`, '_blank');
+            window.open(`/sales/saleOrderDetail?id=${data.id}`, '_blank');
         }
     }), []);
 

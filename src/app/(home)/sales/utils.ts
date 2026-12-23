@@ -143,6 +143,7 @@ export const itemStubFromPresentations = (
         palletUomId: null,
         minDaysToExpiryReception: 0,
         minDaysToExpiryOrder: 0,
+        media: [],
     };
 };
 

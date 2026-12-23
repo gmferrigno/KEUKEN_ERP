@@ -255,7 +255,7 @@ const PosClient = () => {
 
             if (result.saleOrderId) {
                 window.open(
-                    `/priceLists/saleOrderDetail?id=${result.saleOrderId}`,
+                    `/sales/saleOrderDetail?id=${result.saleOrderId}`,
                     '_blank'
                 );
             }

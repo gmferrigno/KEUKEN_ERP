@@ -98,6 +98,12 @@ export const ROUTES = [
     "routeKey": "currencies"
   },
   {
+    "id": "localization/currencyRates",
+    "parentId": "localization",
+    "path": "/localization/currencyRates",
+    "routeKey": "currencyrates"
+  },
+  {
     "id": "localization/states",
     "parentId": "localization",
     "path": "/localization/states",
@@ -124,6 +130,12 @@ export const ROUTES = [
     "parentId": "priceLists",
     "path": "/priceLists/commercial-platforms",
     "routeKey": "commercial-platforms"
+  },
+  {
+    "id": "priceLists/discount-definitions",
+    "parentId": "priceLists",
+    "path": "/priceLists/discount-definitions",
+    "routeKey": "discount-definitions"
   },
   {
     "id": "priceLists/listTypes",
@@ -160,18 +172,6 @@ export const ROUTES = [
     "parentId": "priceLists",
     "path": "/priceLists/pricePolicies",
     "routeKey": "pricepolicies"
-  },
-  {
-    "id": "priceLists/saleOrderDetail",
-    "parentId": "priceLists",
-    "path": "/priceLists/saleOrderDetail",
-    "routeKey": "saleorderdetail"
-  },
-  {
-    "id": "priceLists/saleOrders",
-    "parentId": "priceLists",
-    "path": "/priceLists/saleOrders",
-    "routeKey": "saleorders"
   },
   {
     "id": "priceLists/sales-channels",
@@ -264,6 +264,18 @@ export const ROUTES = [
     "id": "sales",
     "path": "/sales",
     "routeKey": "sales"
+  },
+  {
+    "id": "sales/saleOrderDetail",
+    "parentId": "sales",
+    "path": "/sales/saleOrderDetail",
+    "routeKey": "saleorderdetail"
+  },
+  {
+    "id": "sales/saleOrders",
+    "parentId": "sales",
+    "path": "/sales/saleOrders",
+    "routeKey": "saleorders"
   },
   {
     "id": "stock",

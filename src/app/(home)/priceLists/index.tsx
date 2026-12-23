@@ -109,8 +109,8 @@ const PriceListsClient = () => {
                 dataSource: [
                     { value: 'draft', text: 'Borrador' },
                     { value: 'active', text: 'Activo' },
+                    { value: 'suspend', text: 'Suspendido' },
                     { value: 'inactive', text: 'Inactivo' },
-                    { value: 'expired', text: 'Expirado' }
                 ],
                 valueExpr: 'value',
                 displayExpr: 'text'

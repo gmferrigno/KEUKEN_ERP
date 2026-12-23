@@ -127,13 +127,14 @@ const PosCartPanel = ({
                                     valueExpr="id"
                                     displayExpr="label"
                                     value={line.pricelistId}
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onChangeLinePricelist(
                                             line.key,
                                             line.itemId,
                                             e.value || null
-                                        )
-                                    }
+                                        );
+                                    }}
                                     placeholder="Lista"
                                     searchEnabled
                                     showClearButton
@@ -153,11 +154,12 @@ const PosCartPanel = ({
                                             ? `Piezas (${line.secUomName})`
                                             : 'Piezas'
                                     }
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             secQuantity: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                                 <NumberBox
@@ -172,11 +174,12 @@ const PosCartPanel = ({
                                             ? `Kg facturables (${line.productUomName})`
                                             : 'Kg facturables'
                                     }
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             quantity: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                                 <NumberBox
@@ -186,11 +189,12 @@ const PosCartPanel = ({
                                     stylingMode="filled"
                                     height={28}
                                     hint="Precio por UoM de facturación"
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             unitPrice: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                                 <NumberBox
@@ -201,11 +205,12 @@ const PosCartPanel = ({
                                     stylingMode="filled"
                                     height={28}
                                     hint="Corregir descuento de la línea"
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             discountPct: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                             </div>
@@ -216,13 +221,14 @@ const PosCartPanel = ({
                                     valueExpr="id"
                                     displayExpr="label"
                                     value={line.pricelistId}
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onChangeLinePricelist(
                                             line.key,
                                             line.itemId,
                                             e.value || null
-                                        )
-                                    }
+                                        );
+                                    }}
                                     placeholder="Lista"
                                     searchEnabled
                                     showClearButton
@@ -237,11 +243,12 @@ const PosCartPanel = ({
                                     showSpinButtons
                                     stylingMode="filled"
                                     height={28}
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             quantity: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                                 <NumberBox
@@ -250,11 +257,12 @@ const PosCartPanel = ({
                                     format="#,##0.00"
                                     stylingMode="filled"
                                     height={28}
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             unitPrice: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                                 <NumberBox
@@ -265,11 +273,12 @@ const PosCartPanel = ({
                                     stylingMode="filled"
                                     height={28}
                                     hint="Corregir descuento de la línea"
-                                    onValueChanged={(e) =>
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
                                         onUpdateLine(line.key, {
                                             discountPct: Number(e.value) || 0,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     elementAttr={{ class: 'rounded-dx' }}
                                 />
                             </div>
@@ -360,7 +369,7 @@ const PosCartPanel = ({
                     stylingMode="text"
                     height={30}
                     onClick={() => {
-                        window.open('/priceLists/saleOrders', '_blank');
+                        window.open('/sales/saleOrders', '_blank');
                     }}
                 />
             </div>

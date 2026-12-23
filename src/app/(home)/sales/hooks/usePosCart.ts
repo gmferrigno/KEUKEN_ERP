@@ -1,19 +1,42 @@
 'use client';
 
 import { useAuth } from '@/contexts/AuthContext';
-import type { IFPriceListCatalogItem } from '@repo/api-contracts/erp';
-import { priceListsService } from '@repo/erp-services/priceLists/priceLists.service';
+import type { IFItemPriceQuote } from '@repo/api-contracts/erp';
+import { pricesService } from '@repo/erp-services/priceLists/prices.service';
 import notify from 'devextreme/ui/notify';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CartAddInput, PosCartLine } from '../types';
 import {
-    PAGE_SIZE,
     cartDisplayQty,
     cartLineKey,
     clampPct,
     lineNet,
     theoreticalBillingQty,
 } from '../utils';
+
+const QTY_EPSILON = 1e-6;
+
+/**
+ * Replica local de la validación de términos de venta del BE (MOQ y múltiplo en U.M. base)
+ * para no recotizar al cambiar cantidad: el precio regular no depende de qty.
+ */
+const validateQtyAgainstQuote = (
+    quote: IFItemPriceQuote,
+    qty: number
+): string | null => {
+    const minQty = Number(quote.minSaleQtyEffective) || 0;
+    const multiple = Number(quote.saleMultipleEffective) || 0;
+    if (minQty > 0 && qty + QTY_EPSILON < minQty) {
+        return `La cantidad mínima de venta es ${minQty}`;
+    }
+    if (multiple > 1) {
+        const remainder = qty % multiple;
+        if (remainder > QTY_EPSILON && multiple - remainder > QTY_EPSILON) {
+            return `La cantidad debe ser múltiplo de ${multiple}`;
+        }
+    }
+    return null;
+};
 
 type UsePosCartArgs = {
     customerId: string | null;
@@ -22,73 +45,85 @@ type UsePosCartArgs = {
     onLineAdded?: () => void;
 };
 
+/** Gestiona el carrito POS cotizando cada ítem contra GET /price/{pricelist_id}/{item_id}. */
 export function usePosCart({
     customerId,
     defaultPricelistId,
     ensureSaleSetup,
     onLineAdded,
 }: UsePosCartArgs) {
-    const { token } = useAuth();
+    const { token, currentCompany } = useAuth();
 
     const [cart, setCart] = useState<PosCartLine[]>([]);
     const [orderDiscountPct, setOrderDiscountPct] = useState(0);
     const [orderDiscountAmount, setOrderDiscountAmount] = useState(0);
 
-    const catalogCacheRef = useRef<Map<string, IFPriceListCatalogItem[]>>(
+    const quoteCacheRef = useRef<Map<string, IFItemPriceQuote | 'not_found'>>(
         new Map()
     );
-    const priceLookupInFlight = useRef<Set<string>>(new Set());
+    const cartRef = useRef<PosCartLine[]>(cart);
+    cartRef.current = cart;
     const onLineAddedRef = useRef(onLineAdded);
     onLineAddedRef.current = onLineAdded;
 
-    const loadPricelistCatalog = useCallback(
-        async (pricelistId: string): Promise<IFPriceListCatalogItem[]> => {
-            if (!token) return [];
-
-            const cached = catalogCacheRef.current.get(pricelistId);
-            if (cached) return cached;
-
-            while (priceLookupInFlight.current.has(pricelistId)) {
-                await new Promise((r) => setTimeout(r, 200));
-                const ready = catalogCacheRef.current.get(pricelistId);
-                if (ready) return ready;
-            }
-
-            priceLookupInFlight.current.add(pricelistId);
-            try {
-                const allItems: IFPriceListCatalogItem[] = [];
-                let offset = 0;
-
-                while (true) {
-                    const response = await priceListsService.getFull(
-                        pricelistId,
-                        token,
-                        PAGE_SIZE,
-                        offset
-                    );
-                    const page = response.items || [];
-                    allItems.push(...page);
-                    if (page.length < PAGE_SIZE) break;
-                    offset += PAGE_SIZE;
-                }
-
-                catalogCacheRef.current.set(pricelistId, allItems);
-                return allItems;
-            } finally {
-                priceLookupInFlight.current.delete(pricelistId);
-            }
-        },
-        [token]
+    const getQuoteCacheEntry = useCallback(
+        (
+            pricelistId: string,
+            itemId: string,
+            presentationId?: string | null
+        ): IFItemPriceQuote | 'not_found' | undefined =>
+            quoteCacheRef.current.get(
+                `${pricelistId}:${itemId}:${presentationId || ''}`
+            ),
+        []
     );
 
-    const resolvePriceFromList = useCallback(
-        async (pricelistId: string, itemId: string): Promise<number | null> => {
-            const catalog = await loadPricelistCatalog(pricelistId);
-            const match = catalog.find((row) => row.itemId === itemId);
-            if (!match) return null;
-            return match.price ?? match.priceWithTax ?? null;
+    const quoteItemFromBackend = useCallback(
+        async (
+            pricelistId: string,
+            itemId: string,
+            qty: number,
+            presentationId?: string | null
+        ): Promise<IFItemPriceQuote | null> => {
+            if (!token) return null;
+            const cacheKey = `${pricelistId}:${itemId}:${presentationId || ''}`;
+            const cached = quoteCacheRef.current.get(cacheKey);
+            if (cached === 'not_found') {
+                throw Object.assign(
+                    new Error('La lista no tiene reglas para este producto'),
+                    { status: 404 }
+                );
+            }
+            if (cached) {
+                const invalid = validateQtyAgainstQuote(cached, qty);
+                if (invalid) {
+                    throw Object.assign(new Error(invalid), { status: 422 });
+                }
+                return cached;
+            }
+
+            try {
+                const quoted = await pricesService.quote(
+                    pricelistId,
+                    itemId,
+                    token,
+                    {
+                        qty,
+                        presentationId,
+                        companyId: currentCompany?.id,
+                    }
+                );
+                quoteCacheRef.current.set(cacheKey, quoted);
+                return quoted;
+            } catch (error: any) {
+                const status = error?.status ?? error?.statusCode;
+                if (status === 404) {
+                    quoteCacheRef.current.set(cacheKey, 'not_found');
+                }
+                throw error;
+            }
         },
-        [loadPricelistCatalog]
+        [token, currentCompany?.id]
     );
 
     const cartSubtotal = useMemo(
@@ -164,13 +199,53 @@ export function usePosCart({
                 : entryQty;
             const key = cartLineKey(input.itemId, input.presentationId);
 
-            let unitPrice = 0;
-            if (listId) {
+            const existingLine = cartRef.current.find((l) => l.key === key);
+            const targetQty = existingLine
+                ? existingLine.quantity + billingQty
+                : billingQty;
+
+            let unitPrice = existingLine?.unitPrice ?? 0;
+            if (existingLine) {
+                if (existingLine.pricelistId) {
+                    const cached = getQuoteCacheEntry(
+                        existingLine.pricelistId,
+                        input.itemId,
+                        input.presentationId
+                    );
+                    if (cached && cached !== 'not_found') {
+                        const invalid = validateQtyAgainstQuote(
+                            cached,
+                            targetQty
+                        );
+                        if (invalid) {
+                            notify(invalid, 'warning', 3500);
+                            return;
+                        }
+                    }
+                }
+            } else if (listId) {
                 try {
-                    const price = await resolvePriceFromList(listId, input.itemId);
-                    if (price != null) unitPrice = price;
-                } catch {
-                    // Precio manual si la lista no responde
+                    const quoted = await quoteItemFromBackend(
+                        listId,
+                        input.itemId,
+                        targetQty,
+                        input.presentationId
+                    );
+                    if (quoted) {
+                        unitPrice = quoted.price ?? quoted.priceWithTax ?? unitPrice;
+                    }
+                } catch (error: any) {
+                    const status = error?.status ?? error?.statusCode;
+                    if (status === 422) {
+                        notify(
+                            error instanceof Error
+                                ? error.message
+                                : 'Cantidad inválida para los términos de venta de la lista',
+                            'warning',
+                            3500
+                        );
+                        return;
+                    }
                 }
             }
 
@@ -195,6 +270,7 @@ export function usePosCart({
                                       ));
                             return {
                                 ...line,
+                                unitPrice,
                                 isDualUom: true,
                                 secQuantity: nextSec,
                                 quantity: nextBilling,
@@ -212,7 +288,11 @@ export function usePosCart({
                                 uomRatio: line.uomRatio ?? ratio,
                             };
                         }
-                        return { ...line, quantity: line.quantity + entryQty };
+                        return {
+                            ...line,
+                            unitPrice,
+                            quantity: line.quantity + entryQty,
+                        };
                     });
                 }
                 return [
@@ -242,63 +322,117 @@ export function usePosCart({
             });
             onLineAddedRef.current?.();
         },
-        [customerId, defaultPricelistId, ensureSaleSetup, resolvePriceFromList]
+        [
+            customerId,
+            defaultPricelistId,
+            ensureSaleSetup,
+            getQuoteCacheEntry,
+            quoteItemFromBackend,
+        ]
     );
 
-    const updateLine = useCallback((key: string, patch: Partial<PosCartLine>) => {
-        setCart((prev) =>
-            prev
-                .map((line) => {
-                    if (line.key !== key) return line;
-                    const next = { ...line, ...patch };
+    const updateLine = useCallback(
+        (key: string, patch: Partial<PosCartLine>) => {
+            const currentLine = cartRef.current.find((l) => l.key === key);
+            setCart((prev) =>
+                prev
+                    .map((line) => {
+                        if (line.key !== key) return line;
+                        const next = { ...line, ...patch };
 
-                    if (patch.secQuantity !== undefined && next.isDualUom) {
-                        const sec = Math.max(0, Number(patch.secQuantity) || 0);
-                        next.secQuantity = sec;
-                        // Piezas son la fuente logística; recalcula kg teórico si no viene kg explícito.
-                        if (patch.quantity === undefined) {
-                            next.quantity = theoreticalBillingQty(
-                                sec,
-                                next.uomRatio
-                            );
+                        if (patch.secQuantity !== undefined && next.isDualUom) {
+                            const sec = Math.max(0, Number(patch.secQuantity) || 0);
+                            next.secQuantity = sec;
+                            if (patch.quantity === undefined) {
+                                next.quantity = theoreticalBillingQty(
+                                    sec,
+                                    next.uomRatio
+                                );
+                            }
+                        }
+
+                        if (patch.discountPct !== undefined) {
+                            next.discountPct = clampPct(patch.discountPct);
+                        }
+                        if (patch.unitPrice !== undefined) {
+                            next.unitPrice = Math.max(0, patch.unitPrice || 0);
+                        }
+                        if (patch.quantity !== undefined) {
+                            next.quantity = Math.max(0, Number(patch.quantity) || 0);
+                        }
+
+                        const removeDual =
+                            next.isDualUom &&
+                            ((next.secQuantity != null && next.secQuantity <= 0) ||
+                                next.quantity <= 0);
+                        const removeSimple =
+                            !next.isDualUom &&
+                            patch.quantity !== undefined &&
+                            next.quantity <= 0;
+                        if (removeDual || removeSimple) return null;
+
+                        return next;
+                    })
+                    .filter(Boolean) as PosCartLine[]
+            );
+
+            if (
+                currentLine &&
+                currentLine.pricelistId &&
+                (patch.quantity !== undefined || patch.secQuantity !== undefined)
+            ) {
+                const nextQty =
+                    patch.quantity !== undefined
+                        ? Number(patch.quantity)
+                        : patch.secQuantity !== undefined && currentLine.isDualUom
+                          ? theoreticalBillingQty(
+                                Number(patch.secQuantity) || 0,
+                                currentLine.uomRatio
+                            )
+                          : currentLine.quantity;
+
+                if (nextQty > 0) {
+                    const cached = getQuoteCacheEntry(
+                        currentLine.pricelistId,
+                        currentLine.itemId,
+                        currentLine.presentationId
+                    );
+                    if (cached && cached !== 'not_found') {
+                        const invalid = validateQtyAgainstQuote(
+                            cached,
+                            nextQty
+                        );
+                        if (invalid) {
+                            notify(invalid, 'warning', 3500);
                         }
                     }
-
-                    if (patch.discountPct !== undefined) {
-                        next.discountPct = clampPct(patch.discountPct);
-                    }
-                    if (patch.unitPrice !== undefined) {
-                        next.unitPrice = Math.max(0, patch.unitPrice || 0);
-                    }
-                    if (patch.quantity !== undefined) {
-                        next.quantity = Math.max(0, Number(patch.quantity) || 0);
-                    }
-
-                    const removeDual =
-                        next.isDualUom &&
-                        ((next.secQuantity != null && next.secQuantity <= 0) ||
-                            next.quantity <= 0);
-                    const removeSimple =
-                        !next.isDualUom &&
-                        patch.quantity !== undefined &&
-                        next.quantity <= 0;
-                    if (removeDual || removeSimple) return null;
-
-                    return next;
-                })
-                .filter(Boolean) as PosCartLine[]
-        );
-    }, []);
+                }
+            }
+        },
+        [getQuoteCacheEntry]
+    );
 
     const changeLinePricelist = useCallback(
         async (key: string, itemId: string, pricelistId: string | null) => {
+            const currentLine = cartRef.current.find((l) => l.key === key);
+            if ((currentLine?.pricelistId || null) === (pricelistId || null)) {
+                return;
+            }
             if (!pricelistId) {
                 updateLine(key, { pricelistId: null });
                 return;
             }
 
+            const qty = currentLine?.quantity && currentLine.quantity > 0 ? currentLine.quantity : 1;
+
             try {
-                const price = await resolvePriceFromList(pricelistId, itemId);
+                const quoted = await quoteItemFromBackend(
+                    pricelistId,
+                    itemId,
+                    qty,
+                    currentLine?.presentationId
+                );
+                const price = quoted?.price ?? quoted?.priceWithTax ?? null;
                 if (price != null) {
                     updateLine(key, { pricelistId, unitPrice: price });
                     notify('Precio actualizado desde la lista', 'success', 1500);
@@ -310,7 +444,17 @@ export function usePosCart({
                         3000
                     );
                 }
-            } catch (error) {
+            } catch (error: any) {
+                const status = error?.status ?? error?.statusCode;
+                if (status === 404) {
+                    updateLine(key, { pricelistId });
+                    notify(
+                        'La lista no tiene reglas para este producto; cargalo manualmente',
+                        'warning',
+                        3000
+                    );
+                    return;
+                }
                 updateLine(key, { pricelistId });
                 notify(
                     error instanceof Error
@@ -321,7 +465,7 @@ export function usePosCart({
                 );
             }
         },
-        [resolvePriceFromList, updateLine]
+        [quoteItemFromBackend, updateLine]
     );
 
     const removeLine = useCallback((key: string) => {
@@ -332,6 +476,7 @@ export function usePosCart({
         setCart([]);
         setOrderDiscountPct(0);
         setOrderDiscountAmount(0);
+        quoteCacheRef.current.clear();
     }, []);
 
     return {

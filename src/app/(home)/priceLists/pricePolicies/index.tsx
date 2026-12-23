@@ -116,9 +116,16 @@ const PricePoliciesClient = () => {
                         take,
                         skip
                     );
+                    const filtered = (response.items || []).filter(
+                        (item) =>
+                            !item.companyId || item.companyId === currentCompany.id
+                    );
                     return {
-                        data: response.items,
-                        totalCount: response.metadata.totalItems,
+                        data: filtered,
+                        totalCount:
+                            filtered.length !== response.items.length
+                                ? filtered.length
+                                : response.metadata.totalItems,
                     };
                 } catch (error) {
                     console.error("Error loading price policies:", error);

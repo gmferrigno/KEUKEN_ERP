@@ -9,6 +9,7 @@ import React from "react";
 import notify from "devextreme/ui/notify";
 import MetadataFieldsClient from "@repo/domain-ui/metadata/client";
 import { metadataService } from "@repo/erp-services/metadata.service";
+import { priceListsService } from "@repo/erp-services/priceLists/priceLists.service";
 import CustomerPaymentTermsEffective from "./CustomerPaymentTermsEffective";
 
 interface CustomerDetailModalProps {
@@ -18,9 +19,10 @@ interface CustomerDetailModalProps {
 }
 
 const CustomerDetailModal = ({ isOpen, onClose, customerId }: CustomerDetailModalProps) => {
-    const { token } = useAuth();
+    const { token, currentCompany } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
     const [customerFull, setCustomerFull] = useState<IFCustomerFull | null>(null);
+    const [pricelistName, setPricelistName] = useState<string>("");
 
     const [metadataState, setMetadataState] = useState<{
         loading: boolean;
@@ -88,6 +90,7 @@ const CustomerDetailModal = ({ isOpen, onClose, customerId }: CustomerDetailModa
             fetchCustomerFull(customerId);
         } else if (!isOpen) {
             setCustomerFull(null);
+            setPricelistName("");
         }
     }, [isOpen, customerId, token]);
 
@@ -96,6 +99,20 @@ const CustomerDetailModal = ({ isOpen, onClose, customerId }: CustomerDetailModa
         try {
             const data = await customersService.getFullById(id, token!);
             setCustomerFull(data);
+            if (data.customer.pricelistId) {
+                const pl = await priceListsService
+                    .getById(data.customer.pricelistId, token!)
+                    .catch(() => null);
+                setPricelistName(
+                    pl
+                        ? pl.pricelist.pricelistType?.code
+                            ? `${pl.pricelist.name} (${pl.pricelist.pricelistType.code})`
+                            : pl.pricelist.name
+                        : data.customer.pricelistId
+                );
+            } else {
+                setPricelistName("");
+            }
         } catch (error) {
             console.error("Error fetching full customer:", error);
             const errorMessage = error instanceof Error && error.message ? error.message : "Error al cargar detalles del cliente";
@@ -229,6 +246,9 @@ const CustomerDetailModal = ({ isOpen, onClose, customerId }: CustomerDetailModa
                                     customerFull.customer.fiscalPositionName ||
                                     customerFull.customer.fiscalPositionCode ||
                                     "—",
+                                pricelistLabel:
+                                    pricelistName ||
+                                    "Automática (según segmento / política)",
                                 status: customerFull.customer.active ? "Activo" : "Inactivo",
                                 country: customerFull.customer.countryIsoCode,
                                 state: customerFull.customer.stateName || customerFull.customer.stateCode,
@@ -262,6 +282,7 @@ const CustomerDetailModal = ({ isOpen, onClose, customerId }: CustomerDetailModa
                                 <SimpleItem dataField="code" label={{ text: "Código" }} editorOptions={{ stylingMode: "filled" }} />
                                 <SimpleItem dataField="name" label={{ text: "Razón Social" }} editorOptions={{ stylingMode: "filled" }} />
                                 <SimpleItem dataField="email" label={{ text: "Email" }} editorOptions={{ stylingMode: "filled" }} />
+                                <SimpleItem dataField="pricelistLabel" label={{ text: "Lista de Precios" }} editorOptions={{ stylingMode: "filled" }} />
                             </GroupItem>
 
 

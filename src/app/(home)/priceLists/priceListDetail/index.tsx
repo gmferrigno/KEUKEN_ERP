@@ -5,14 +5,21 @@ import { GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IFPriceListCatalogItem } from "@repo/api-contracts/erp";
+import {
+    IFPriceList,
+    IFPriceListCatalogItem,
+    IFPriceListItemCreate,
+    IFReferencePeek,
+} from "@repo/api-contracts/erp";
 import { priceListsService } from "@repo/erp-services/priceLists/priceLists.service";
+import { pricesService } from "@repo/erp-services/priceLists/prices.service";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
 import { formatPercent, formatPrice } from "@/app/lib/utils/prittier";
 import AddNewRule from "./components/addNewRule";
+import SaleTermsModal, { SaleTermsModalTarget } from "./components/saleTermsModal";
 import TableHeader from "./components/TableHeader";
-import { useEditMode } from "../components/actions/editMode";
+import { QueuedPriceListRule, useEditMode } from "../components/actions/editMode";
 import { Template } from "devextreme-react/core/template";
 import { useSearchParams } from 'next/navigation';
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
@@ -37,15 +44,27 @@ interface PriceListDetailClientProps {
 const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
     const { permissions, loading, token, currentCompany } = useAuth();
     const gridRef = useRef<any>(null);
-    const [isEditingMode, setIsEditingMode] = useState(false);
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const knownTermsIdsRef = useRef<Record<string, string>>({});
 
+    const [isEditingMode, setIsEditingMode] = useState(false);
     const [selectedPriceListId, setSelectedPriceListId] = useState<string | null>(null);
+    const [selectedPriceList, setSelectedPriceList] = useState<IFPriceList | null>(null);
+    const [referencePricelistId, setReferencePricelistId] = useState<string | null>(null);
+    const [quoteQty, setQuoteQty] = useState<number | null>(null);
+    const [searchQuery, setSearchQuery] = useState<string>("");
+    const [pendingCreates, setPendingCreates] = useState<QueuedPriceListRule[]>([]);
+    const [referencePeekMap, setReferencePeekMap] = useState<Record<string, IFReferencePeek>>({});
+
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [saleTermsTarget, setSaleTermsTarget] = useState<SaleTermsModalTarget | null>(null);
+    const [isSaleTermsOpen, setIsSaleTermsOpen] = useState(false);
     const [refreshVersion, setRefreshVersion] = useState(0);
     const [pageIndex, setPageIndex] = useState(0);
     const [pageSize, setPageSize] = useState(50);
     const [editedItemsPagesMap, setEditedItemsPagesMap] = useState<Record<string, number>>({});
+    const [loadedLeafItems, setLoadedLeafItems] = useState<Array<{ itemId: string; price: number }>>([]);
 
     const [initialModalData, setInitialModalData] = useState<{ productId: string; priceTarget: number } | undefined>(undefined);
 
@@ -65,9 +84,68 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
         return permissions ? canDo('modify', ['commercialPriceLists'], permissions) : false;
     }, [permissions]);
 
+    const pricelistOperation = useMemo(
+        () => (selectedPriceList?.pricelistType?.operation || null),
+        [selectedPriceList]
+    );
+    const isSaleList = (pricelistOperation || "").toLowerCase() === "sale";
+
     const handleReloadCatalog = useCallback(async () => {
         setRefreshVersion(prev => prev + 1);
     }, []);
+
+    const handleQueueRule = useCallback((rule: IFPriceListItemCreate, label: string) => {
+        setPendingCreates(prev => [
+            ...prev,
+            {
+                tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                label,
+                payload: rule,
+            },
+        ]);
+    }, []);
+
+    const handleClearPendingCreates = useCallback(() => {
+        setPendingCreates([]);
+    }, []);
+
+    useEffect(() => {
+        if (!token || !selectedPriceListId || !isSaleList || !referencePricelistId || loadedLeafItems.length === 0) {
+            setReferencePeekMap({});
+            return;
+        }
+        let cancelled = false;
+        Promise.all(
+            loadedLeafItems.map(async (entry) => {
+                try {
+                    const peek = await pricesService.referencePeek(
+                        selectedPriceListId,
+                        {
+                            itemId: entry.itemId,
+                            referencePricelistId,
+                            saleUnitPrice: entry.price,
+                            qty: quoteQty ?? 1,
+                        },
+                        token,
+                        currentCompany?.id
+                    );
+                    return [entry.itemId, peek] as const;
+                } catch {
+                    return null;
+                }
+            })
+        ).then((entries) => {
+            if (cancelled) return;
+            const next: Record<string, IFReferencePeek> = {};
+            for (const item of entries) {
+                if (item) next[item[0]] = item[1];
+            }
+            setReferencePeekMap(next);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [token, selectedPriceListId, isSaleList, referencePricelistId, loadedLeafItems, quoteQty, currentCompany?.id]);
 
     const dataSource = useMemo(() => {
         if (!selectedPriceListId || !token) {
@@ -85,10 +163,24 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         selectedPriceListId,
                         token,
                         take,
-                        skip
+                        skip,
+                        {
+                            q: searchQuery || null,
+                            qty: quoteQty,
+                        }
                     );
 
+                    if (res.pricelist) {
+                        setSelectedPriceList(res.pricelist);
+                    }
+
                     const catalogItems = res.items || [];
+                    setLoadedLeafItems(
+                        catalogItems
+                            .filter((it) => Boolean(it.itemId))
+                            .map((it) => ({ itemId: it.itemId, price: it.price }))
+                    );
+
                     const result: IFPriceListCatalogItem[] = [];
                     const productGroups: { [productId: string]: IFPriceListCatalogItem[] } = {};
 
@@ -108,32 +200,31 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         if (!generalItem) return;
 
                         const parentRow: IFPriceListCatalogItem = {
+                            ...generalItem,
                             id: generalItem.id,
                             itemId: productId,
                             productId: productId,
                             pricingScope: 'product',
                             state: 'General',
-                            productCode: generalItem.productCode,
-                            productDescription: generalItem.productDescription,
-                            cost: generalItem.cost,
-                            taxFactor: generalItem.taxFactor,
-                            price: generalItem.price,
-                            priceWithTax: generalItem.priceWithTax,
-                            marginOverCostPct: generalItem.marginOverCostPct,
-                            marginOverSalePct: generalItem.marginOverSalePct,
-                            maxDiscountPct: generalItem.maxDiscountPct,
-                            minQuantity: generalItem.minQuantity,
-                            orderQuantity: null,
+                            productDescription:
+                                generalItem.productName ||
+                                generalItem.productDescription,
                         };
 
                         result.push(parentRow);
 
                         const hasItemRule = group.some(item => item.pricingScope === 'item');
-                        if (hasItemRule) {
+                        if (hasItemRule || isSaleList && referencePricelistId) {
                             group.forEach(child => {
                                 if (child.itemId === productId) return;
-                                if (child.state === 'Especifico') {
-                                    result.push(child);
+                                if (child.state === 'Especifico' || (isSaleList && referencePricelistId)) {
+                                    result.push({
+                                        ...child,
+                                        productDescription:
+                                            child.itemDisplayName ||
+                                            child.itemName ||
+                                            child.productDescription,
+                                    });
                                 }
                             });
                         }
@@ -153,7 +244,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 }
             }
         });
-    }, [selectedPriceListId, token, refreshVersion]);
+    }, [selectedPriceListId, token, refreshVersion, searchQuery, quoteQty, isSaleList, referencePricelistId]);
 
     const calculateCellValueWithInheritance = useCallback((fieldName: string) => {
         return (rowData: any) => {
@@ -217,7 +308,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
 
     const stateStoringOptions = useMemo(() => ({
         enabled: true,
-        type: 'custom' as 'custom',
+        type: 'custom' as const,
         storageKey: 'pricelists-catalog-grid',
         savingTimeout: 1000,
         customLoad,
@@ -239,6 +330,8 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
         canModify,
         token: token || "",
         selectedPriceListId,
+        pendingCreates,
+        onClearPendingCreates: handleClearPendingCreates,
         onSaveSuccess: handleReloadCatalog,
         setIsLoading,
         modifiedPages,
@@ -247,6 +340,21 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
     });
 
     const handleGridOptionChanged = useCallback((e: any) => {
+        if (e.fullName === 'searchPanel.text') {
+            const nextText = String(e.value ?? '').trim();
+            if (searchDebounceRef.current) {
+                clearTimeout(searchDebounceRef.current);
+            }
+            searchDebounceRef.current = setTimeout(() => {
+                setSearchQuery((prev) => {
+                    if (prev !== nextText) {
+                        setPageIndex(0);
+                    }
+                    return nextText;
+                });
+            }, 350);
+            return;
+        }
         if (e.name === 'editing') {
             const currentChanges = e.component.option("editing.changes") || [];
             setEditedItemsPagesMap(prev => {
@@ -297,6 +405,24 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
         }
     }, [isEditingMode]);
 
+    const openSaleTermsModal = useCallback((rowData: IFPriceListCatalogItem) => {
+        if (!selectedPriceListId) return;
+        const isProductRow = rowData.itemId === rowData.productId;
+        const scopeKey = `${selectedPriceListId}:${rowData.productId}:${isProductRow ? 'product' : rowData.itemId}`;
+        setSaleTermsTarget({
+            pricelistId: selectedPriceListId,
+            productId: rowData.productId,
+            itemId: isProductRow ? null : rowData.itemId,
+            label: rowData.productDescription || rowData.productCode || rowData.itemId,
+            minSaleQty: rowData.minSaleQty ?? 1,
+            saleMultiple: rowData.saleMultiple ?? 1,
+            packagingLevelCode: rowData.saleTermsPackagingLevelCode || 'UNIDAD',
+            currentScope: rowData.minSaleQtyScope || rowData.saleMultipleScope || 'list',
+            knownTermsId: knownTermsIdsRef.current[scopeKey] || null,
+        });
+        setIsSaleTermsOpen(true);
+    }, [selectedPriceListId]);
+
     const renderProductDescription = useCallback((cellData: any) => {
         const rowData = cellData.data || cellData.row?.data;
         if (!rowData) return null;
@@ -333,6 +459,45 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
         );
     }, [gridRef]);
 
+    const renderSaleTerms = useCallback((cellData: any) => {
+        const rowData: IFPriceListCatalogItem | undefined = cellData.data || cellData.row?.data;
+        if (!rowData) return null;
+        const minQ = rowData.minSaleQty ?? 1;
+        const mult = rowData.saleMultiple ?? 1;
+        const pkg = rowData.saleTermsPackagingLevelCode;
+        const scope = rowData.minSaleQtyScope || rowData.saleMultipleScope || 'list';
+        const isExplicit =
+            (rowData.itemId === rowData.productId && scope === 'product') ||
+            (rowData.itemId !== rowData.productId && scope === 'item');
+
+        return (
+            <button
+                type="button"
+                disabled={!canModify}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (canModify) openSaleTermsModal(rowData);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                title={
+                    canModify
+                        ? "Editar cantidad mínima y múltiplo de venta"
+                        : "Términos de venta"
+                }
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs transition-colors ${
+                    isExplicit
+                        ? "bg-focus-300/25 text-main font-semibold border border-focus-300/40"
+                        : "bg-main/5 text-main/70"
+                } ${canModify ? "hover:bg-focus-500/20 cursor-pointer" : "cursor-default"}`}
+            >
+                <span>
+                    Mín {minQ} · x{mult}
+                    {pkg && pkg !== "UNIDAD" ? ` (${pkg})` : ""}
+                </span>
+            </button>
+        );
+    }, [canModify, openSaleTermsModal]);
+
     const renderActions = useCallback((cellData: any) => {
         const rowData = cellData.data || cellData.row?.data;
         if (!rowData) return null;
@@ -341,7 +506,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
             const changes = grid ? (grid.option("editing.changes") || []) : [];
             const hasChanges = changes.some((c: any) => c.key === rowData.itemId);
             const isDeleted = changes.some((c: any) => c.key === rowData.itemId && c.type === 'remove');
-            const isItemRule = rowData.pricingScope === 'item';
+            const isItemRule = rowData.pricingScope === 'item' && rowData.itemId !== rowData.productId;
 
             return (
                 <div className="flex items-center justify-center gap-x-1.5">
@@ -386,13 +551,14 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 </div>
             );
         }
+
+        if (!canModify) return null;
         const isProductRow = rowData.itemId === rowData.productId || rowData.pricingScope === 'product';
-        if (!isEditingMode && isProductRow && canModify) {
-            const buttonId = `product-items-popover-btn-${rowData.productId}`;
-            return (
-                <div className="flex items-center justify-center">
+
+        return (
+            <div className="flex items-center justify-center gap-1.5">
+                {isProductRow && (
                     <button
-                        id={buttonId}
                         onClick={(e) => {
                             e.stopPropagation();
                             setInitialModalData({
@@ -403,33 +569,45 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         }}
                         onMouseDown={(e) => e.stopPropagation()}
                         className="p-0.5 rounded-full hover:bg-focus-500/10 text-focus-300 transition-colors cursor-pointer flex items-center justify-center leading-none"
-                        title="Gestionar ítems del producto"
+                        title="Añadir regla específica de ítem"
                     >
                         <i className="dx-icon-add text-sm" />
                     </button>
-                </div>
-            );
-        }
-
-        return null;
-    }, [isEditingMode, canModify, handleRevertRow, gridRef]);
+                )}
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openSaleTermsModal(rowData);
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    className="p-0.5 rounded-full hover:bg-focus-500/10 text-main/70 hover:text-focus-300 transition-colors cursor-pointer flex items-center justify-center leading-none"
+                    title="Configurar cantidad mínima y múltiplo de venta"
+                >
+                    <i className="dx-icon-preferences text-sm" />
+                </button>
+            </div>
+        );
+    }, [isEditingMode, canModify, handleRevertRow, gridRef, openSaleTermsModal]);
 
     const mergedEditingOptions = useMemo(() => ({
         ...editingOptions,
         allowAdding: canModify,
         useIcons: true,
-        onAdd: () => setIsModalOpen(true)
+        onAdd: () => {
+            setInitialModalData(undefined);
+            setIsModalOpen(true);
+        },
     }), [editingOptions, canModify]);
 
-
     const columns = useMemo<IGenericDataGridColumn[]>(() => {
-        return [
+        const showReferenceCols = isSaleList && Boolean(referencePricelistId);
+        const baseColumns: IGenericDataGridColumn[] = [
             {
                 dataField: 'productDescription',
                 caption: 'Artículo',
                 allowEditing: false,
                 cellTemplate: 'productDescriptionTemplate',
-                width: 180,
+                width: 200,
             },
             {
                 dataField: 'productCode',
@@ -444,7 +622,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 alignment: 'center',
                 allowEditing: false,
                 cellTemplate: 'stateTemplate',
-                width: 130,
+                width: 110,
             },
             {
                 dataField: 'itemId',
@@ -488,6 +666,61 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 allowEditing: false,
                 customizeText: (cellInfo) => formatPrice(cellInfo.value),
             },
+        ];
+
+        if (showReferenceCols) {
+            baseColumns.push(
+                {
+                    dataField: 'referenceUnitPrice',
+                    caption: 'PVP Sugerido',
+                    dataType: 'number',
+                    allowEditing: false,
+                    calculateCellValue: (rowData: IFPriceListCatalogItem) => {
+                        const peek = referencePeekMap[rowData.itemId];
+                        return peek?.referenceUnitPrice ?? null;
+                    },
+                    customizeText: (cellInfo) =>
+                        cellInfo.value !== null && cellInfo.value !== undefined
+                            ? formatPrice(cellInfo.value)
+                            : '—',
+                },
+                {
+                    dataField: 'referenceDiffUnit',
+                    caption: 'Dif. vs PVP',
+                    dataType: 'number',
+                    allowEditing: false,
+                    calculateCellValue: (rowData: IFPriceListCatalogItem) => {
+                        const peek = referencePeekMap[rowData.itemId];
+                        if (!peek || peek.referenceUnitPrice === null) return null;
+                        const grid = gridRef.current?.instance();
+                        const currentPrice = Number(
+                            getUnsavedValue(grid, rowData.itemId, 'price', rowData.price) ?? 0
+                        );
+                        return currentPrice - peek.referenceUnitPrice;
+                    },
+                    cellRender: (cellInfo: any) => {
+                        const val = cellInfo.value;
+                        if (val === null || val === undefined) {
+                            return <span className="text-main/40">—</span>;
+                        }
+                        const cls =
+                            val > 0
+                                ? 'text-amber-500 font-semibold'
+                                : val < 0
+                                  ? 'text-emerald-500 font-semibold'
+                                  : 'text-main/70';
+                        return (
+                            <span className={cls}>
+                                {val > 0 ? '+' : ''}
+                                {formatPrice(val)}
+                            </span>
+                        );
+                    },
+                }
+            );
+        }
+
+        baseColumns.push(
             {
                 dataField: 'marginOverCostPct',
                 caption: 'Margen s/Costo',
@@ -507,9 +740,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 dataField: 'marginOverSalePct',
                 caption: 'Margen s/Venta',
                 dataType: 'number',
-                allowEditing: isEditingMode && canModify,
-                calculateCellValue: calculateCellValueWithInheritance('marginOverSalePct'),
-                setCellValue: setCellValueWithState('marginOverSalePct'),
+                allowEditing: false,
                 customizeText: (cellInfo) => formatPercent(cellInfo.value),
             },
             {
@@ -522,25 +753,30 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                 customizeText: (cellInfo) => formatPercent(cellInfo.value),
             },
             {
-                dataField: 'minQuantity',
-                caption: 'Cantidad Mín.',
-                dataType: 'number',
-                allowEditing: isEditingMode && canModify,
-                calculateCellValue: calculateCellValueWithInheritance('minQuantity'),
-                setCellValue: setCellValueWithState('minQuantity'),
-            },
-            {
-                dataField: 'orderQuantity',
-                caption: 'Cantidad Pedido',
-                dataType: 'number',
+                dataField: 'minSaleQty',
+                caption: 'Mín. / Múltiplo',
+                alignment: 'center',
                 allowEditing: false,
+                cellTemplate: 'saleTermsTemplate',
+                width: 150,
             },
+            ...(quoteQty !== null
+                ? [
+                      {
+                          dataField: 'orderQuantity',
+                          caption: 'Cant. Cotizada',
+                          dataType: 'number' as const,
+                          allowEditing: false,
+                          width: 120,
+                      },
+                  ]
+                : []),
             {
                 type: 'buttons',
                 caption: 'Acciones',
                 alignment: 'center',
                 allowEditing: false,
-                width: 120,
+                width: 110,
                 cellTemplate: 'actionsTemplate',
                 buttons: [
                     {
@@ -549,8 +785,19 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                     }
                 ]
             }
-        ];
-    }, [isEditingMode, canModify, calculateCellValueWithInheritance, setCellValueWithState]);
+        );
+
+        return baseColumns;
+    }, [
+        isSaleList,
+        referencePricelistId,
+        isEditingMode,
+        canModify,
+        calculateCellValueWithInheritance,
+        setCellValueWithState,
+        referencePeekMap,
+        quoteQty,
+    ]);
 
     const pagingOptions = useMemo(() => ({
         enabled: true,
@@ -575,7 +822,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
     const searchPanelOptions = useMemo(() => ({
         visible: true,
         width: 350,
-        placeholder: 'Buscar en el catálogo...',
+        placeholder: 'Buscar por SKU o nombre de producto...',
         highlightSearchText: true
     }), []);
 
@@ -610,10 +857,19 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
             <div className="w-full h-full flex flex-col gap-y-2">
                 <TableHeader
                     selectedPriceListId={selectedPriceListId}
-                    onPriceListChange={(id) => {
+                    onPriceListChange={(id, pl) => {
                         setSelectedPriceListId(id);
+                        setSelectedPriceList(pl ?? null);
                         setPageIndex(0);
                         setEditedItemsPagesMap({});
+                        setPendingCreates([]);
+                    }}
+                    referencePricelistId={referencePricelistId}
+                    onReferencePricelistChange={setReferencePricelistId}
+                    quoteQty={quoteQty}
+                    onQuoteQtyChange={(qty) => {
+                        setQuoteQty(qty);
+                        setPageIndex(0);
                     }}
                     disabled={isEditingMode}
                     token={token}
@@ -622,8 +878,37 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                     onResetSelection={() => {
                         setPageIndex(0);
                         setEditedItemsPagesMap({});
+                        setPendingCreates([]);
                     }}
                 />
+
+                {pendingCreates.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-dx bg-focus-500/10 border border-focus-500/30 text-xs">
+                        <span className="font-semibold text-focus-300">
+                            Altas en lote pendientes ({pendingCreates.length}):
+                        </span>
+                        {pendingCreates.map((entry) => (
+                            <span
+                                key={entry.tempId}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-main/10 text-main"
+                            >
+                                <span>{entry.label}</span>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPendingCreates((prev) =>
+                                            prev.filter((x) => x.tempId !== entry.tempId)
+                                        )
+                                    }
+                                    className="text-main/60 hover:text-rose-500 cursor-pointer"
+                                    title="Quitar del lote"
+                                >
+                                    <i className="dx-icon-close text-[10px]" />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                )}
 
                 <div className="w-full flex-1 min-h-0 flex flex-col">
                     {selectedPriceListId ? (
@@ -654,6 +939,7 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         >
                             <Template name="productDescriptionTemplate" render={renderProductDescription} />
                             <Template name="stateTemplate" render={renderState} />
+                            <Template name="saleTermsTemplate" render={renderSaleTerms} />
                             <Template name="actionsTemplate" render={renderActions} />
                         </GenericDataGrid>
                     ) : (
@@ -676,9 +962,31 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         setRefreshVersion(v => v + 1);
                     }}
                     pricelistId={selectedPriceListId}
+                    pricelistOperation={pricelistOperation}
+                    referencePricelistId={referencePricelistId}
+                    queueInBulk={isEditingMode}
+                    onQueueRule={handleQueueRule}
                     initialData={initialModalData}
                 />
             )}
+
+            <SaleTermsModal
+                isOpen={isSaleTermsOpen}
+                target={saleTermsTarget}
+                onClose={() => setIsSaleTermsOpen(false)}
+                onHidden={() => setSaleTermsTarget(null)}
+                onSuccess={(savedTermsId) => {
+                    if (saleTermsTarget) {
+                        const scopeKey = `${saleTermsTarget.pricelistId}:${saleTermsTarget.productId}:${saleTermsTarget.itemId || 'product'}`;
+                        if (savedTermsId) {
+                            knownTermsIdsRef.current[scopeKey] = savedTermsId;
+                        } else {
+                            delete knownTermsIdsRef.current[scopeKey];
+                        }
+                    }
+                    setRefreshVersion((v) => v + 1);
+                }}
+            />
         </div>
     );
 };

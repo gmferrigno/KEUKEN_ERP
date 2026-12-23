@@ -12,9 +12,9 @@ export type TRouteKey =
     'default' | 'users' | 'me' | 'sales' | 'groups' | 'stock' | 'warehouses' |
     'products' | 'uoms' | 'categories' | 'providers' | 'keysmanager' | 'refused' |
     'accounting' | 'brands' | 'countries' | 'states' | 'cities' |
-    'taxcategories' | 'currencies' | 'paymentmethods' | 'paymentterms' | 'periods' |
+    'taxcategories' | 'currencies' | 'currencyrates' | 'paymentmethods' | 'paymentterms' | 'periods' |
     'cashregisters' | 'delivery' | 'routes' | 'zones' | 'vehicles' | 'documents' |
-    'pricelists' | 'listtypes' | 'pricepolicies' | 'saleorders' | 'salesroutes' |
+    'pricelists' | 'listtypes' | 'pricepolicies' | 'discount-definitions' | 'saleorders' | 'salesroutes' |
     'salebillingmodes' | 'uom-categories' | 'sales-channels' | 'price-segments' | 'productdetail' | 'taxes' |
     'serial-numbers' | 'consignments' | 'partners' | 'customers' | 'addresses' | 'commercial-platforms' |
     'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'system' |
@@ -221,6 +221,11 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Monedas',
         position: 40
     },
+    currencyrates: {
+        icon: 'chart',
+        text: 'Tipos de cambio',
+        position: 45
+    },
     taxcategories: {
         icon: 'localatm',
         text: 'Categorías de Impuesto',
@@ -312,6 +317,11 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         icon: 'percent',
         text: 'Politicas de Precios',
         position: 30
+    },
+    'discount-definitions': {
+        icon: 'percent',
+        text: 'Definiciones de Descuento',
+        position: 35
     },
     saleorders: {
         icon: 'cart',

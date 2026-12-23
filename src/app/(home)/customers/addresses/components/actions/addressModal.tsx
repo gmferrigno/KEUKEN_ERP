@@ -346,7 +346,15 @@ const AddressModal = forwardRef<AddressModalHandle, AddressModalProps>(function 
         let cancelled = false;
 
         priceListsService
-            .getOptions({ companyId: currentCompany.id, limit: 200 }, token)
+            .getOptions(
+                {
+                    companyId: currentCompany.id,
+                    operation: "sale",
+                    state: "active",
+                    limit: 200,
+                },
+                token
+            )
             .then((res) => {
                 if (!cancelled) setPriceListOptions(res?.items || []);
             })
