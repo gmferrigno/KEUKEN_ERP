@@ -1,3 +1,6 @@
+/**
+ * @deprecated Vista Bultos WMS deprecada y oculta de las rutas generadas y del sidebar.
+ */
 import SectionHeader from "../../components/section/sectionHeader";
 import PackagesClient from "./packagesClient";
 

@@ -1,3 +1,6 @@
+/**
+ * @deprecated Vista Artículos V2 (Columnas Miller) deprecada y oculta de las rutas generadas y del sidebar.
+ */
 import SectionHeader from '../components/section/sectionHeader';
 import ProductTabsV2 from '@repo/domain-ui/products/components/tabs/tabsV2';
 

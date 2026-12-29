@@ -9,6 +9,7 @@ function getRoutes(dir, parentId = '', currentPath = '') {
     if (!fs.existsSync(dir)) return items;
     const files = fs.readdirSync(dir);
     files.forEach((file) => {
+        if (file.startsWith('_')) return;
         const filePath = path.join(dir, file);
         if (fs.statSync(filePath).isDirectory()) {
             const isGroup = file.startsWith('(') && file.endsWith(')');
@@ -41,6 +42,7 @@ function getTopLevelRoutes(dir) {
     if (!fs.existsSync(dir)) return items;
     const files = fs.readdirSync(dir);
     files.forEach((file) => {
+        if (file.startsWith('_')) return;
         const filePath = path.join(dir, file);
         if (fs.statSync(filePath).isDirectory()) {
             const uniqueKey = file.replace(/[()]/g, '').toLowerCase();

@@ -233,11 +233,6 @@ export const ROUTES = [
     "routeKey": "uoms"
   },
   {
-    "id": "productsv2",
-    "path": "/productsv2",
-    "routeKey": "productsv2"
-  },
-  {
     "id": "providers",
     "path": "/providers",
     "routeKey": "providers"
@@ -384,12 +379,6 @@ export const ROUTES = [
     "id": "warehouses",
     "path": "/warehouses",
     "routeKey": "warehouses"
-  },
-  {
-    "id": "warehouses/packages",
-    "parentId": "warehouses",
-    "path": "/warehouses/packages",
-    "routeKey": "packages"
   }
 ];
 export const FIRST_LEVEL_ROUTES = [
@@ -432,11 +421,6 @@ export const FIRST_LEVEL_ROUTES = [
     "id": "products",
     "path": "/products",
     "routeKey": "products"
-  },
-  {
-    "id": "productsv2",
-    "path": "/productsv2",
-    "routeKey": "productsv2"
   },
   {
     "id": "providers",
