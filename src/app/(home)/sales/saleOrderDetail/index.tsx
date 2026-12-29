@@ -1,6 +1,7 @@
 'use client';
 
 import { canDo } from "@repo/access";
+import { GenericTabs, type ITabItem } from "@repo/custom-components";
 import { Button, confirmDialog, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import SectionHeader from "@/app/(home)/components/section/sectionHeader";
@@ -24,6 +25,7 @@ import SaleOrderLinePricingModal from "./components/SaleOrderLinePricingModal";
 import AdviseFacturasPanel from "./components/AdviseFacturasPanel";
 import ConfirmSaleOrderModal from "./components/ConfirmSaleOrderModal";
 import GeneratePrepModal from "./components/GeneratePrepModal";
+import SaleOrderBackordersPanel from "./components/SaleOrderBackordersPanel";
 import SaleOrderDetailSearch from "./components/SaleOrderDetailSearch";
 import { getSaleOrderCodeMessage, parseSaleOrderError } from "@repo/erp-services/errors/saleOrders.errors";
 
@@ -42,6 +44,7 @@ const SaleOrderDetailClient = () => {
     const [referenceOptions, setReferenceOptions] = useState<IFOptionItem[]>([]);
     const [pricelistNameMap, setPricelistNameMap] = useState<Record<string, string>>({});
     const [isDetailLoading, setIsDetailLoading] = useState(false);
+    const [detailLoadError, setDetailLoadError] = useState(false);
     const [savingHeader, setSavingHeader] = useState(false);
     const searchScope = `${currentCompany?.id ?? ""}:${Boolean(token)}`;
 
@@ -102,6 +105,7 @@ const SaleOrderDetailClient = () => {
             if (!token) return;
             try {
                 if (showSpinner) setIsDetailLoading(true);
+                setDetailLoadError(false);
                 const [detail, ctx] = await Promise.all([
                     saleOrdersService.getFullById(orderId, token, currentCompany?.id),
                     saleOrdersService
@@ -110,14 +114,15 @@ const SaleOrderDetailClient = () => {
                 ]);
                 setSaleOrderDetail(detail);
                 setPricingContext(ctx);
-            } catch (error: any) {
-                const errorMessage =
-                    error instanceof Error && error.message
-                        ? error.message
-                        : "Error al cargar el detalle del pedido";
-                notify(errorMessage, "error", 3000);
+            } catch (error) {
+                const message = parseSaleOrderError(
+                    error,
+                    "Error al cargar el detalle del pedido"
+                ).message;
+                notify(message, "error", 4000);
                 setSaleOrderDetail(null);
                 setPricingContext(null);
+                setDetailLoadError(true);
             } finally {
                 if (showSpinner) setIsDetailLoading(false);
             }
@@ -130,6 +135,7 @@ const SaleOrderDetailClient = () => {
             setSaleOrderDetail(null);
             setPricingContext(null);
             setIsDetailLoading(false);
+            setDetailLoadError(false);
             return;
         }
         void loadOrderAndContext(id, true);
@@ -395,6 +401,167 @@ const SaleOrderDetailClient = () => {
         [contextLinesById, pricelistNameMap, pricingContext?.negotiableOptions]
     );
 
+    const detailTabs: ITabItem[] = useMemo(() => {
+        if (!visibleDetail) return [];
+        return [
+            {
+                id: "lines",
+                label: "Líneas",
+                content: (
+                    <div className="w-full h-full min-h-0 p-2">
+                        <GenericDataGrid
+                            ref={gridRef}
+                            gridId="saleorderdetail-grid"
+                            keyExpr="id"
+                            dataSource={visibleDetail.lines}
+                            remoteOperations={false}
+                            columns={columns}
+                            actions={canEditPricing ? actions : undefined}
+                            allowColumnReordering={true}
+                            allowColumnResizing={true}
+                            showBorders={true}
+                            rowAlternationEnabled={true}
+                            hoverStateEnabled={true}
+                            paging={{ enabled: true, pageSize: 50, pageSizes: [20, 50, 100] }}
+                            sorting={{ mode: "multiple" }}
+                            filterRow={true}
+                            headerFilter={true}
+                            searchPanel={{
+                                visible: true,
+                                width: 350,
+                                placeholder: "Buscar líneas...",
+                                highlightSearchText: true,
+                            }}
+                            noDataText={
+                                isDetailLoading
+                                    ? "Cargando líneas..."
+                                    : "El pedido no tiene líneas registradas"
+                            }
+                            selection={{ mode: "none" }}
+                            editing={{
+                                mode: "cell",
+                                allowAdding: canEditPricing,
+                                allowUpdating: false,
+                                allowDeleting: false,
+                                useIcons: true,
+                                onAdd: () => {
+                                    setSelectedLine(null);
+                                    setIsLineModalOpen(true);
+                                },
+                            }}
+                            summary={{
+                                totalItems: [
+                                    {
+                                        column: "id",
+                                        summaryType: "count",
+                                        displayFormat: "Total: {0} líneas",
+                                    },
+                                ],
+                            }}
+                            scrolling={{ mode: "standard" }}
+                            height="100%"
+                            onToolbarPreparing={(e) => {
+                                e.toolbarOptions.items.unshift({
+                                    location: "after",
+                                    widget: "dxButton",
+                                    options: {
+                                        icon: "refresh",
+                                        hint: "Actualizar",
+                                        disabled: isDetailLoading,
+                                        onClick: () =>
+                                            void loadOrderAndContext(visibleDetail.id, false),
+                                    },
+                                });
+                            }}
+                        />
+                    </div>
+                ),
+            },
+            {
+                id: "backorders",
+                label: "Faltantes",
+                content: (
+                    <SaleOrderBackordersPanel
+                        saleOrderId={visibleDetail.id}
+                        lines={visibleDetail.lines}
+                        canModify={canModify}
+                    />
+                ),
+            },
+        ];
+    }, [
+        visibleDetail,
+        columns,
+        actions,
+        canEditPricing,
+        canModify,
+        isDetailLoading,
+        loadOrderAndContext,
+    ]);
+
+    const failedLoadTabs: ITabItem[] = useMemo(() => {
+        if (!id || !detailLoadError) return [];
+        return [
+            {
+                id: "lines",
+                label: "Líneas",
+                content: (
+                    <div className="w-full h-full min-h-0 p-2">
+                        <GenericDataGrid
+                            gridId="saleorderdetail-grid-error"
+                            keyExpr="id"
+                            dataSource={[]}
+                            remoteOperations={false}
+                            columns={columns}
+                            allowColumnReordering={true}
+                            allowColumnResizing={true}
+                            showBorders={true}
+                            rowAlternationEnabled={true}
+                            hoverStateEnabled={true}
+                            paging={{ enabled: true, pageSize: 50, pageSizes: [20, 50, 100] }}
+                            sorting={{ mode: "multiple" }}
+                            filterRow={true}
+                            headerFilter={true}
+                            searchPanel={{
+                                visible: true,
+                                width: 350,
+                                placeholder: "Buscar líneas...",
+                                highlightSearchText: true,
+                            }}
+                            noDataText="No se pudieron cargar las líneas. Usá Actualizar para reintentar."
+                            selection={{ mode: "none" }}
+                            scrolling={{ mode: "standard" }}
+                            height="100%"
+                            onToolbarPreparing={(e) => {
+                                e.toolbarOptions.items.unshift({
+                                    location: "after",
+                                    widget: "dxButton",
+                                    options: {
+                                        icon: "refresh",
+                                        hint: "Actualizar",
+                                        disabled: isDetailLoading,
+                                        onClick: () => void loadOrderAndContext(id, true),
+                                    },
+                                });
+                            }}
+                        />
+                    </div>
+                ),
+            },
+            {
+                id: "backorders",
+                label: "Faltantes",
+                content: (
+                    <SaleOrderBackordersPanel
+                        saleOrderId={id}
+                        lines={[]}
+                        canModify={canModify}
+                    />
+                ),
+            },
+        ];
+    }, [id, detailLoadError, columns, canModify, isDetailLoading, loadOrderAndContext]);
+
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-y-1.5 overflow-hidden rounded-dx font-sans">
             <SectionHeader title={headerTitle}>
@@ -454,27 +621,24 @@ const SaleOrderDetailClient = () => {
                     <div className="h-full flex items-center justify-center rounded-dx border border-main/10 bg-primary-950/30 min-h-[300px]">
                         <p className="text-main/50 text-sm animate-pulse">Cargando detalles...</p>
                     </div>
-                ) : !visibleDetail ? (
+                ) : !id ? (
                     <GenericEmpty
-                        title={id ? "No se pudo cargar el pedido" : "Ningún pedido seleccionado"}
-                        description={
-                            id
-                                ? "Volvé a seleccionar el pedido o reintentá la carga."
-                                : "Utilizá el buscador de arriba para abrir el detalle."
-                        }
-                        action={
-                            id && token ? (
-                                <button
-                                    type="button"
-                                    className="text-sm text-focus-300 underline"
-                                    onClick={() => void loadOrderAndContext(id, true)}
-                                >
-                                    Reintentar
-                                </button>
-                            ) : undefined
-                        }
+                        title="Ningún pedido seleccionado"
+                        description="Utilizá el buscador de arriba para abrir el detalle."
                     />
-                ) : (
+                ) : detailLoadError && !visibleDetail ? (
+                    <div className="w-full flex-1 min-h-0 overflow-hidden flex flex-col">
+                        <GenericTabs
+                            variant="folder"
+                            defaultTabId="lines"
+                            keepMounted
+                            tabs={failedLoadTabs}
+                            containerClassName="flex flex-col w-full h-full min-h-0"
+                            headerClassName="flex items-stretch gap-0 w-full shrink-0 relative z-[1] bg-primary-500/20 border border-main/20 border-b-0 rounded-t-dx"
+                            contentClassName="flex-1 min-h-0 overflow-hidden flex flex-col relative bg-primary-500 border border-main/20 rounded-b-dx"
+                        />
+                    </div>
+                ) : visibleDetail ? (
                     <>
                         {prepNotice?.orderId === visibleDetail.id && (
                             <div
@@ -511,53 +675,15 @@ const SaleOrderDetailClient = () => {
 
                         <AdviseFacturasPanel saleOrderId={visibleDetail.id} />
 
-                        <div className="w-full flex-1 min-h-0">
-                            <GenericDataGrid
-                                ref={gridRef}
-                                gridId="saleorderdetail-grid"
-                                keyExpr="id"
-                                dataSource={visibleDetail.lines}
-                                remoteOperations={false}
-                                columns={columns}
-                                actions={canEditPricing ? actions : undefined}
-                                allowColumnReordering={true}
-                                allowColumnResizing={true}
-                                showBorders={true}
-                                rowAlternationEnabled={true}
-                                hoverStateEnabled={true}
-                                paging={{ enabled: true, pageSize: 50, pageSizes: [20, 50, 100] }}
-                                sorting={{ mode: 'multiple' }}
-                                filterRow={true}
-                                headerFilter={true}
-                                searchPanel={{
-                                    visible: true,
-                                    width: 350,
-                                    placeholder: 'Buscar líneas...',
-                                    highlightSearchText: true
-                                }}
-                                noDataText="El pedido no tiene líneas registradas"
-                                selection={{ mode: 'none' }}
-                                editing={{
-                                    mode: 'cell',
-                                    allowAdding: canEditPricing,
-                                    allowUpdating: false,
-                                    allowDeleting: false,
-                                    useIcons: true,
-                                    onAdd: () => {
-                                        setSelectedLine(null);
-                                        setIsLineModalOpen(true);
-                                    },
-                                }}
-                                summary={{
-                                    totalItems: [
-                                        {
-                                            column: 'id',
-                                            summaryType: 'count',
-                                            displayFormat: 'Total: {0} líneas'
-                                        },
-                                    ],
-                                }}
-                                scrolling={{ mode: 'standard' }}
+                        <div className="w-full flex-1 min-h-0 overflow-hidden flex flex-col">
+                            <GenericTabs
+                                variant="folder"
+                                defaultTabId="lines"
+                                keepMounted
+                                tabs={detailTabs}
+                                containerClassName="flex flex-col w-full h-full min-h-0"
+                                headerClassName="flex items-stretch gap-0 w-full shrink-0 relative z-[1] bg-primary-500/20 border border-main/20 border-b-0 rounded-t-dx"
+                                contentClassName="flex-1 min-h-0 overflow-hidden flex flex-col relative bg-primary-500 border border-main/20 rounded-b-dx"
                             />
                         </div>
 
@@ -589,7 +715,7 @@ const SaleOrderDetailClient = () => {
                             onSuccess={() => loadOrderAndContext(visibleDetail.id, false)}
                         />
                     </>
-                )}
+                ) : null}
                 </div>
             </div>
         </div>

@@ -48,3 +48,16 @@ export const getSaleOrderInvoiceStatusDot = (status: string | null | undefined):
 };
 
 export const CREDIT_OVERRIDE_SCOPE = "commercial:sale_orders:credit_override";
+
+export const BACKORDER_STATES = [
+    { id: "open", name: "Abierto" },
+    { id: "promised", name: "Prometido" },
+    { id: "fulfilled", name: "Cumplido" },
+    { id: "cancelled", name: "Cancelado" },
+];
+
+export const getBackorderStateLabel = (state: string): string =>
+    BACKORDER_STATES.find((s) => s.id === state)?.name ?? state;
+
+export const isBackorderEditable = (state: string): boolean =>
+    state === "open" || state === "promised";
