@@ -6,19 +6,45 @@ export const SALE_ORDER_STATES = [
     { id: "cancel", name: "Cancelado" },
 ];
 
-const NEUTRAL_BADGE = "bg-gray-100 text-gray-800 dark:bg-gray-800/30 dark:text-gray-400";
+const SALE_ORDER_STATE_DOTS: Record<string, string> = {
+    draft: "bg-main/40",
+    sent: "bg-amber-500",
+    sale: "bg-emerald-500",
+    done: "bg-blue-500",
+    cancel: "bg-red-500",
+};
 
-const SALE_ORDER_STATE_BADGES: Record<string, string> = {
-    sent: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400",
-    sale: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400",
-    done: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
-    cancel: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+const SALE_ORDER_INVOICE_STATUS_LABELS: Record<string, string> = {
+    no: "Sin facturar",
+    to_invoice: "Por facturar",
+    invoiced: "Facturado",
+    partial: "Parcial",
+    upselling: "Upselling",
+};
+
+const SALE_ORDER_INVOICE_STATUS_DOTS: Record<string, string> = {
+    no: "bg-main/40",
+    to_invoice: "bg-amber-500",
+    invoiced: "bg-emerald-500",
+    partial: "bg-blue-500",
+    upselling: "bg-violet-500",
 };
 
 export const getSaleOrderStateLabel = (state: string): string =>
     SALE_ORDER_STATES.find((s) => s.id === state)?.name ?? state;
 
-export const getSaleOrderStateBadge = (state: string): string =>
-    SALE_ORDER_STATE_BADGES[state] ?? NEUTRAL_BADGE;
+/** Clase Tailwind del punto de color para el estado del pedido. */
+export const getSaleOrderStateDot = (state: string): string =>
+    SALE_ORDER_STATE_DOTS[state] ?? "bg-main/40";
+
+export const getSaleOrderInvoiceStatusLabel = (status: string | null | undefined): string => {
+    if (!status) return "Sin dato";
+    return SALE_ORDER_INVOICE_STATUS_LABELS[status] ?? status;
+};
+
+export const getSaleOrderInvoiceStatusDot = (status: string | null | undefined): string => {
+    if (!status) return "bg-main/40";
+    return SALE_ORDER_INVOICE_STATUS_DOTS[status] ?? "bg-main/40";
+};
 
 export const CREDIT_OVERRIDE_SCOPE = "commercial:sale_orders:credit_override";

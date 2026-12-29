@@ -1,8 +1,9 @@
 'use client';
 
 import { canDo } from "@repo/access";
-import { Button, confirmDialog, GenericDataGrid, HeaderSelectBox, IGenericDataGridColumn } from '@repo/devextreme';
+import { Button, confirmDialog, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
+import SectionHeader from "@/app/(home)/components/section/sectionHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -16,37 +17,39 @@ import {
 import { saleOrdersService } from "@repo/erp-services/priceLists/saleOrders.service";
 import { priceListsService } from "@repo/erp-services/priceLists/priceLists.service";
 import notify from "devextreme/ui/notify";
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { formatPrice } from "@/app/lib/utils/prittier";
 import { SaleOrderDetailHeader } from "./components/SaleOrderDetailHeader";
 import SaleOrderLinePricingModal from "./components/SaleOrderLinePricingModal";
 import AdviseFacturasPanel from "./components/AdviseFacturasPanel";
 import ConfirmSaleOrderModal from "./components/ConfirmSaleOrderModal";
+import GeneratePrepModal from "./components/GeneratePrepModal";
+import SaleOrderDetailSearch from "./components/SaleOrderDetailSearch";
 import { getSaleOrderCodeMessage, parseSaleOrderError } from "@repo/erp-services/errors/saleOrders.errors";
 
 const EDITABLE_STATES = new Set(["draft", "sent"]);
 const CANCELLABLE_STATES = new Set(["draft", "sent", "sale"]);
 
 const SaleOrderDetailClient = () => {
-    const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
+    const { token, currentCompany, permissions, isSuperAdmin, loading: authLoading } = useAuth();
     const searchParams = useSearchParams();
-    const router = useRouter();
     const id = searchParams.get('id');
     const gridRef = useRef<any>(null);
 
     const [saleOrders, setSaleOrders] = useState<IFSaleOrder[]>([]);
-    const [selectedSaleOrderId, setSelectedSaleOrderId] = useState<string | null>(id || null);
     const [saleOrderDetail, setSaleOrderDetail] = useState<IFSaleOrderDetail | null>(null);
     const [pricingContext, setPricingContext] = useState<IFSaleOrderPricingContext | null>(null);
     const [referenceOptions, setReferenceOptions] = useState<IFOptionItem[]>([]);
     const [pricelistNameMap, setPricelistNameMap] = useState<Record<string, string>>({});
     const [isDetailLoading, setIsDetailLoading] = useState(false);
     const [savingHeader, setSavingHeader] = useState(false);
+    const searchScope = `${currentCompany?.id ?? ""}:${Boolean(token)}`;
 
     const [isLineModalOpen, setIsLineModalOpen] = useState(false);
     const [selectedLine, setSelectedLine] = useState<IFSaleOrderLine | null>(null);
 
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [isGeneratePrepOpen, setIsGeneratePrepOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [prepNotice, setPrepNotice] = useState<{ orderId: string; reason: string } | null>(null);
 
@@ -54,18 +57,6 @@ const SaleOrderDetailClient = () => {
         if (isSuperAdmin) return true;
         return permissions ? canDo("modify", ["commercialPriceLists"], permissions) : false;
     }, [permissions, isSuperAdmin]);
-
-    const isOrderEditable = Boolean(
-        saleOrderDetail && EDITABLE_STATES.has((saleOrderDetail.state || "").toLowerCase())
-    );
-    const canEditPricing = canModify && isOrderEditable;
-    const canCancel =
-        canModify &&
-        Boolean(saleOrderDetail && CANCELLABLE_STATES.has((saleOrderDetail.state || "").toLowerCase()));
-
-    useEffect(() => {
-        setSelectedSaleOrderId(id);
-    }, [id]);
 
     useEffect(() => {
         if (!token || !currentCompany?.id) return;
@@ -135,13 +126,37 @@ const SaleOrderDetailClient = () => {
     );
 
     useEffect(() => {
-        if (!selectedSaleOrderId || !token) {
+        if (!id || !token) {
             setSaleOrderDetail(null);
             setPricingContext(null);
+            setIsDetailLoading(false);
             return;
         }
-        void loadOrderAndContext(selectedSaleOrderId, true);
-    }, [selectedSaleOrderId, token, loadOrderAndContext]);
+        void loadOrderAndContext(id, true);
+    }, [id, token, loadOrderAndContext]);
+
+    const visibleDetail = saleOrderDetail?.id === id ? saleOrderDetail : null;
+    const selectedLabel =
+        visibleDetail?.name ||
+        saleOrders.find((o) => o.id === id)?.name ||
+        null;
+
+    const isOrderEditable = Boolean(
+        visibleDetail && EDITABLE_STATES.has((visibleDetail.state || "").toLowerCase())
+    );
+    const canEditPricing = canModify && isOrderEditable;
+    const canGeneratePrep =
+        canModify && Boolean(visibleDetail && (visibleDetail.state || "").toLowerCase() === "sale");
+    const canCancel =
+        canModify &&
+        Boolean(visibleDetail && CANCELLABLE_STATES.has((visibleDetail.state || "").toLowerCase()));
+
+    const showInitialLoader = Boolean(id && !visibleDetail && (authLoading || isDetailLoading || !token));
+    const headerTitle = visibleDetail?.name
+        ? `Detalle del Pedido: ${visibleDetail.name}`
+        : showInitialLoader
+          ? "Detalle del Pedido: Cargando..."
+          : "Detalle del Pedido de Venta";
 
     const handleChangeHeaderPricelist = useCallback(
         async (pricelistId: string) => {
@@ -235,6 +250,28 @@ const SaleOrderDetailClient = () => {
                     : null
             );
             notify("Pedido confirmado", "success", 2500);
+            void loadOrderAndContext(result.saleOrderId, false);
+        },
+        [loadOrderAndContext]
+    );
+
+    const handlePrepGenerated = useCallback(
+        (result: IFSaleOrderLifecycle) => {
+            setIsGeneratePrepOpen(false);
+            setPrepNotice(
+                result.prepSkippedReason
+                    ? { orderId: result.saleOrderId, reason: result.prepSkippedReason }
+                    : null
+            );
+            const transfersCount = result.prepTransfers?.length ?? 0;
+            const backordersCount = result.backorderIds?.length ?? 0;
+            const msg =
+                transfersCount > 0
+                    ? result.partial && backordersCount > 0
+                        ? `Preparación parcial generada (${transfersCount} transferencia/s, ${backordersCount} backorder/s)`
+                        : `Preparación generada (${transfersCount} transferencia/s)`
+                    : result.message || "Preparación procesada";
+            notify(msg, "success", 3500);
             void loadOrderAndContext(result.saleOrderId, false);
         },
         [loadOrderAndContext]
@@ -359,79 +396,110 @@ const SaleOrderDetailClient = () => {
     );
 
     return (
-        <div className="flex flex-col w-full min-w-full h-full rounded-dx font-sans overflow-hidden">
-            <div className="w-full h-full flex flex-col gap-y-2">
-                <div className="w-full flex flex-col items-end justify-between">
-                    <div className="flex w-full items-center gap-4">
-                        <div className="w-full">
-                            <HeaderSelectBox
-                                dataSource={saleOrders}
-                                valueExpr="id"
-                                displayExpr="name"
-                                value={selectedSaleOrderId}
-                                onValueChanged={(e) => {
-                                    setSelectedSaleOrderId(e.value);
-                                    if (e.value && e.value !== id) {
-                                        router.push(`/sales/saleOrderDetail?id=${e.value}`);
-                                    }
-                                }}
-                                placeholder="Seleccione un pedido de venta..."
-                                searchEnabled={true}
-                                showClearButton={true}
-                                stylingMode="filled"
-                            />
-                        </div>
-                        {!isDetailLoading && canCancel && (
-                            <Button
-                                text={cancelling ? "Cancelando..." : "Cancelar pedido"}
-                                type="danger"
-                                stylingMode="outlined"
-                                onClick={() => void handleCancelOrder()}
-                                disabled={cancelling}
-                            />
-                        )}
-                        {!isDetailLoading && canEditPricing && (
-                            <Button
-                                text="Confirmar pedido"
-                                type="default"
-                                stylingMode="contained"
-                                onClick={() => setIsConfirmModalOpen(true)}
-                                disabled={cancelling || savingHeader}
-                                className="!bg-focus-300 !text-variant"
-                            />
-                        )}
+        <div className="flex flex-col w-full h-full min-h-0 gap-y-1.5 overflow-hidden rounded-dx font-sans">
+            <SectionHeader title={headerTitle}>
+                <p className="text-xs text-main/50">
+                    Buscá un pedido para consultar su encabezado, líneas y acciones de ciclo de vida.
+                </p>
+            </SectionHeader>
+
+            <div className="flex-1 flex flex-col min-h-0 gap-1.5 overflow-hidden">
+                <div className="w-full flex items-center gap-2 shrink-0">
+                    <div className="flex-1 min-w-0">
+                        <SaleOrderDetailSearch
+                            key={`${searchScope}:${id ? "selected" : "empty"}`}
+                            value={id || null}
+                            orders={saleOrders}
+                            selectedLabel={selectedLabel}
+                            disabled={authLoading || !token}
+                        />
                     </div>
+                    {visibleDetail && (canCancel || canGeneratePrep || canEditPricing) && (
+                        <div className="flex shrink-0 items-center gap-2">
+                            {canCancel && (
+                                <Button
+                                    text={cancelling ? "Cancelando..." : "Cancelar pedido"}
+                                    type="danger"
+                                    stylingMode="outlined"
+                                    onClick={() => void handleCancelOrder()}
+                                    disabled={cancelling}
+                                />
+                            )}
+                            {canGeneratePrep && (
+                                <Button
+                                    text="Generar preparación"
+                                    type="default"
+                                    stylingMode="contained"
+                                    onClick={() => setIsGeneratePrepOpen(true)}
+                                    disabled={cancelling}
+                                    className="!bg-focus-300 !text-variant"
+                                />
+                            )}
+                            {canEditPricing && (
+                                <Button
+                                    text="Confirmar pedido"
+                                    type="default"
+                                    stylingMode="contained"
+                                    onClick={() => setIsConfirmModalOpen(true)}
+                                    disabled={cancelling || savingHeader}
+                                    className="!bg-focus-300 !text-variant"
+                                />
+                            )}
+                        </div>
+                    )}
                 </div>
 
-                {isDetailLoading && (
-                    <div className="flex-1 flex items-center justify-center h-full min-h-[300px]">
-                        <p className="text-main/60 text-sm animate-pulse">Cargando detalles...</p>
+                <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-y-2">
+                {showInitialLoader ? (
+                    <div className="h-full flex items-center justify-center rounded-dx border border-main/10 bg-primary-950/30 min-h-[300px]">
+                        <p className="text-main/50 text-sm animate-pulse">Cargando detalles...</p>
                     </div>
-                )}
-
-                {!isDetailLoading && !saleOrderDetail && (
+                ) : !visibleDetail ? (
                     <GenericEmpty
-                        title="Sin pedido de venta seleccionado"
-                        description="Seleccione un pedido de venta en el desplegable superior para consultar su encabezado y líneas asociadas."
+                        title={id ? "No se pudo cargar el pedido" : "Ningún pedido seleccionado"}
+                        description={
+                            id
+                                ? "Volvé a seleccionar el pedido o reintentá la carga."
+                                : "Utilizá el buscador de arriba para abrir el detalle."
+                        }
+                        action={
+                            id && token ? (
+                                <button
+                                    type="button"
+                                    className="text-sm text-focus-300 underline"
+                                    onClick={() => void loadOrderAndContext(id, true)}
+                                >
+                                    Reintentar
+                                </button>
+                            ) : undefined
+                        }
                     />
-                )}
-
-                {!isDetailLoading && saleOrderDetail && (
+                ) : (
                     <>
-                        {prepNotice?.orderId === saleOrderDetail.id && (
+                        {prepNotice?.orderId === visibleDetail.id && (
                             <div
                                 role="status"
-                                className="w-full rounded-dx border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-main"
+                                className="w-full rounded-dx border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-main flex flex-wrap items-center justify-between gap-2"
                             >
-                                <span className="font-semibold">
-                                    El pedido quedó confirmado sin preparación.
-                                </span>{" "}
-                                {getSaleOrderCodeMessage(prepNotice.reason)}
+                                <div>
+                                    <span className="font-semibold">
+                                        El pedido quedó confirmado sin preparación.
+                                    </span>{" "}
+                                    {getSaleOrderCodeMessage(prepNotice.reason)}
+                                </div>
+                                {canGeneratePrep && (
+                                    <Button
+                                        text="Generar preparación"
+                                        type="default"
+                                        stylingMode="outlined"
+                                        onClick={() => setIsGeneratePrepOpen(true)}
+                                    />
+                                )}
                             </div>
                         )}
 
                         <SaleOrderDetailHeader
-                            order={saleOrderDetail}
+                            order={visibleDetail}
                             pricingContext={pricingContext}
                             referenceOptions={referenceOptions}
                             pricelistNameMap={pricelistNameMap}
@@ -441,14 +509,14 @@ const SaleOrderDetailClient = () => {
                             onChangeHeaderReference={handleChangeHeaderReference}
                         />
 
-                        <AdviseFacturasPanel saleOrderId={saleOrderDetail.id} />
+                        <AdviseFacturasPanel saleOrderId={visibleDetail.id} />
 
                         <div className="w-full flex-1 min-h-0">
                             <GenericDataGrid
                                 ref={gridRef}
                                 gridId="saleorderdetail-grid"
                                 keyExpr="id"
-                                dataSource={saleOrderDetail.lines}
+                                dataSource={visibleDetail.lines}
                                 remoteOperations={false}
                                 columns={columns}
                                 actions={canEditPricing ? actions : undefined}
@@ -495,25 +563,34 @@ const SaleOrderDetailClient = () => {
 
                         <ConfirmSaleOrderModal
                             isOpen={isConfirmModalOpen}
-                            saleOrderId={saleOrderDetail.id}
-                            saleOrderName={saleOrderDetail.name}
+                            saleOrderId={visibleDetail.id}
+                            saleOrderName={visibleDetail.name}
                             onClose={() => setIsConfirmModalOpen(false)}
                             onConfirmed={handleConfirmed}
-                            onNotConfirmable={() => void loadOrderAndContext(saleOrderDetail.id, false)}
+                            onNotConfirmable={() => void loadOrderAndContext(visibleDetail.id, false)}
+                        />
+
+                        <GeneratePrepModal
+                            isOpen={isGeneratePrepOpen}
+                            saleOrderId={visibleDetail.id}
+                            saleOrderName={visibleDetail.name}
+                            onClose={() => setIsGeneratePrepOpen(false)}
+                            onGenerated={handlePrepGenerated}
                         />
 
                         <SaleOrderLinePricingModal
                             isOpen={isLineModalOpen}
-                            saleOrderId={saleOrderDetail.id}
+                            saleOrderId={visibleDetail.id}
                             line={selectedLine}
                             referenceOptions={referenceOptions}
                             pricelistNameMap={pricelistNameMap}
                             onClose={() => setIsLineModalOpen(false)}
                             onHidden={() => setSelectedLine(null)}
-                            onSuccess={() => loadOrderAndContext(saleOrderDetail.id, false)}
+                            onSuccess={() => loadOrderAndContext(visibleDetail.id, false)}
                         />
                     </>
                 )}
+                </div>
             </div>
         </div>
     );

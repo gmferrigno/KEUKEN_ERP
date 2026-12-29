@@ -1,17 +1,7 @@
 'use client';
 
 import { Suspense } from "react";
-import SectionHeader from "../../components/section/sectionHeader";
 import SaleOrderDetailClient from ".";
-
-function SaleOrderDetailPageContent() {
-    return (
-        <div className="flex flex-col w-full h-full gap-y-2 overflow-hidden">
-            <SectionHeader title="Detalle del Pedido de Venta" />
-            <SaleOrderDetailClient />
-        </div>
-    );
-}
 
 export default function SaleOrderDetailPage() {
     return (
@@ -20,7 +10,7 @@ export default function SaleOrderDetailPage() {
                 <p className="text-main/60 text-sm animate-pulse">Cargando...</p>
             </div>
         }>
-            <SaleOrderDetailPageContent />
+            <SaleOrderDetailClient />
         </Suspense>
     );
 }

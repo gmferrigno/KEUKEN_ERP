@@ -2,17 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import CustomStore from "devextreme/data/custom_store";
-import DataSource from "devextreme/data/data_source";
 import { Popup } from "devextreme-react/popup";
 import { hasScope } from "@repo/access";
 import { Button, SelectBox } from "@repo/devextreme";
-import { IFOptionItem, IFSaleOrderLifecycle } from "@repo/api-contracts/erp";
+import { IFSaleOrderLifecycle } from "@repo/api-contracts/erp";
 import { saleOrdersService } from "@repo/erp-services/priceLists/saleOrders.service";
-import { locationService } from "@repo/erp-services/warehouse/locations.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { CREDIT_OVERRIDE_SCOPE } from "@/app/lib/constants/saleOrder.constants";
 import { parseSaleOrderError, SaleOrderError } from "@repo/erp-services/errors/saleOrders.errors";
+import { createLocationsDataSource, getLocationLabel } from "./locationOptions";
 
 interface ConfirmSaleOrderModalProps {
     isOpen: boolean;
@@ -22,33 +20,6 @@ interface ConfirmSaleOrderModalProps {
     onConfirmed: (result: IFSaleOrderLifecycle) => void;
     onNotConfirmable: () => void;
 }
-
-const createLocationsDataSource = (token: string) => {
-    const loaded = new Map<string, IFOptionItem>();
-    return new DataSource({
-        paginate: true,
-        pageSize: 50,
-        store: new CustomStore({
-            key: "id",
-            load: async (loadOptions) => {
-                const res = await locationService.getOptions(
-                    {
-                        q: loadOptions.searchValue || undefined,
-                        limit: loadOptions.take || 50,
-                        offset: loadOptions.skip || 0,
-                    },
-                    token
-                );
-                res.items.forEach((item) => loaded.set(item.id, item));
-                return { data: res.items, totalCount: res.metadata.totalItems };
-            },
-            byKey: async (key) => loaded.get(key) ?? { id: key, label: key },
-        }),
-    });
-};
-
-const getLocationLabel = (item: IFOptionItem | null) =>
-    item ? (item.code && item.code !== item.label ? `${item.code} - ${item.label}` : item.label) : "";
 
 /** Confirma el pedido. Sin ubicaciones se confirma igual, pero no se genera la preparación. */
 export default function ConfirmSaleOrderModal({

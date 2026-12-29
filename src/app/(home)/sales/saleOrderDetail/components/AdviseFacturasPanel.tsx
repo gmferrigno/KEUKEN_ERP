@@ -36,6 +36,12 @@ const mapAdviseError = (error: unknown) => {
     return "Error en advise de facturas";
 };
 
+const ON_EXCEED_LABELS: Record<string, string> = {
+    block: "Bloquear",
+    split: "Partir",
+    warn: "Advertir",
+};
+
 export type AdviseSessionState = {
     response: IFAdviseFacturasResponse;
     maxTotalOverride?: number;
@@ -103,84 +109,105 @@ export default function AdviseFacturasPanel({ saleOrderId }: Props) {
         }
     };
 
+    const onExceed = result?.response.amountRule?.onExceed;
+
     return (
-        <div className="w-full rounded-dx border border-main/10 bg-primary-500 p-4 flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h3 className="text-sm font-semibold text-main">Asesor de facturación</h3>
-                    <p className="text-xs text-main/60">
-                        Propone cómo partir FAC si se supera el tope. No emite el documento 380 todavía.
+        <div className="w-full rounded-dx border border-main/10 bg-primary-500 px-3 py-2.5 flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 text-sm">
+                <div className="min-w-0 mr-auto self-center">
+                    <h3 className="text-sm font-semibold text-main leading-tight">
+                        Asesor de facturación
+                    </h3>
+                    <p className="text-[11px] text-main/60 leading-snug">
+                        Propone cómo partir FAC si se supera el tope. No emite el documento todavía.
                     </p>
+                </div>
+                <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-[11px] text-main/60">Opciones</span>
+                        <div className="flex items-center gap-3 h-[30px] text-main/80">
+                            <CheckBox
+                                text="Antes de entrega"
+                                value={invoiceBeforeDelivery}
+                                onValueChanged={(e) =>
+                                    setInvoiceBeforeDelivery(Boolean(e.value))
+                                }
+                            />
+                            {canBypass && (
+                                <CheckBox
+                                    text="Bypass de tope"
+                                    value={forceBypass}
+                                    onValueChanged={(e) => setForceBypass(Boolean(e.value))}
+                                />
+                            )}
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-[11px] text-main/60">Tope máximo personalizado</span>
+                        <NumberBox
+                            value={maxTotalOverride}
+                            onValueChanged={(e) =>
+                                setMaxTotalOverride(
+                                    e.value == null || e.value === ""
+                                        ? undefined
+                                        : Number(e.value)
+                                )
+                            }
+                            min={0}
+                            showClearButton
+                            width={160}
+                            height={30}
+                            stylingMode="filled"
+                            placeholder="Usar tope por defecto"
+                            elementAttr={{ class: "rounded-dx" }}
+                        />
+                    </div>
                 </div>
                 <Button
                     text={loading ? "Consultando…" : "Asesorar facturación"}
                     type="default"
                     disabled={loading}
                     onClick={runAdvise}
+                    height={30}
                 />
-            </div>
-
-            <div className="flex flex-wrap gap-4 items-end text-sm">
-                <div className="flex flex-col gap-1">
-                    <span className="text-xs text-main/60">max_total_override</span>
-                    <NumberBox
-                        value={maxTotalOverride}
-                        onValueChanged={(e) =>
-                            setMaxTotalOverride(
-                                e.value == null || e.value === "" ? undefined : Number(e.value)
-                            )
-                        }
-                        min={0}
-                        showClearButton
-                        width={160}
-                    />
-                </div>
-                <CheckBox
-                    text="Facturar antes de entrega"
-                    value={invoiceBeforeDelivery}
-                    onValueChanged={(e) => setInvoiceBeforeDelivery(Boolean(e.value))}
-                />
-                {canBypass && (
-                    <CheckBox
-                        text="Forzar bypass de tope"
-                        value={forceBypass}
-                        onValueChanged={(e) => setForceBypass(Boolean(e.value))}
-                    />
-                )}
             </div>
 
             {result && (
-                <div className="text-sm border-t border-main/10 pt-3 flex flex-col gap-2">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div className="text-sm border-t border-main/10 pt-2 flex flex-col gap-1.5">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-1.5">
                         <div>
-                            <span className="text-xs text-main/60">Tope</span>
-                            <div className="font-medium">
-                                {result.response.amountRule?.maxTotal ?? "—"}
+                            <span className="text-[11px] text-main/60">Tope</span>
+                            <div className="font-medium text-sm">
+                                {result.response.amountRule?.maxTotal ?? "Sin dato"}
                             </div>
                         </div>
                         <div>
-                            <span className="text-xs text-main/60">Fuente</span>
-                            <div className="font-medium">
-                                {result.response.amountRule?.maxTotalSource ?? "—"}
+                            <span className="text-[11px] text-main/60">Fuente</span>
+                            <div className="font-medium text-sm">
+                                {result.response.amountRule?.maxTotalSource ?? "Sin dato"}
                             </div>
                         </div>
                         <div>
-                            <span className="text-xs text-main/60">onExceed</span>
-                            <div className="font-medium">
-                                {result.response.amountRule?.onExceed ?? "—"}
+                            <span className="text-[11px] text-main/60">Al exceder</span>
+                            <div className="font-medium text-sm">
+                                {onExceed
+                                    ? ON_EXCEED_LABELS[onExceed] ?? onExceed
+                                    : "Sin dato"}
                             </div>
                         </div>
                         <div>
-                            <span className="text-xs text-main/60">Propuestas</span>
-                            <div className="font-medium">{result.response.proposals.length}</div>
+                            <span className="text-[11px] text-main/60">Propuestas</span>
+                            <div className="font-medium text-sm">
+                                {result.response.proposals.length}
+                            </div>
                         </div>
                     </div>
                     {result.response.proposals.length > 0 && (
-                        <div className="max-h-40 overflow-auto rounded-dx border border-main/10 p-2 text-xs font-mono whitespace-pre-wrap">
+                        <div className="max-h-36 overflow-auto rounded-dx border border-main/10 p-2 text-xs font-mono whitespace-pre-wrap">
                             {JSON.stringify(result.response.proposals, null, 2)}
                         </div>
                     )}
-                    <p className="text-xs text-main/50">
+                    <p className="text-[11px] text-main/50">
                         Overrides de esta sesión listos para reenviar al emitir FAC:{" "}
                         {JSON.stringify({
                             maxTotalOverride: result.maxTotalOverride,
