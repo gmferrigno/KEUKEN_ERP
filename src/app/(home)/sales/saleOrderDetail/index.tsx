@@ -1,7 +1,7 @@
 'use client';
 
 import { canDo } from "@repo/access";
-import { GenericDataGrid, HeaderSelectBox, IGenericDataGridColumn } from '@repo/devextreme';
+import { Button, confirmDialog, GenericDataGrid, HeaderSelectBox, IGenericDataGridColumn } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import {
     IFOptionItem,
     IFSaleOrder,
     IFSaleOrderDetail,
+    IFSaleOrderLifecycle,
     IFSaleOrderLine,
     IFSaleOrderPricingContext,
 } from "@repo/api-contracts/erp";
@@ -20,8 +21,11 @@ import { formatPrice } from "@/app/lib/utils/prittier";
 import { SaleOrderDetailHeader } from "./components/SaleOrderDetailHeader";
 import SaleOrderLinePricingModal from "./components/SaleOrderLinePricingModal";
 import AdviseFacturasPanel from "./components/AdviseFacturasPanel";
+import ConfirmSaleOrderModal from "./components/ConfirmSaleOrderModal";
+import { getSaleOrderCodeMessage, parseSaleOrderError } from "@repo/erp-services/errors/saleOrders.errors";
 
 const EDITABLE_STATES = new Set(["draft", "sent"]);
+const CANCELLABLE_STATES = new Set(["draft", "sent", "sale"]);
 
 const SaleOrderDetailClient = () => {
     const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
@@ -42,6 +46,10 @@ const SaleOrderDetailClient = () => {
     const [isLineModalOpen, setIsLineModalOpen] = useState(false);
     const [selectedLine, setSelectedLine] = useState<IFSaleOrderLine | null>(null);
 
+    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [prepNotice, setPrepNotice] = useState<{ orderId: string; reason: string } | null>(null);
+
     const canModify = useMemo(() => {
         if (isSuperAdmin) return true;
         return permissions ? canDo("modify", ["commercialPriceLists"], permissions) : false;
@@ -51,6 +59,9 @@ const SaleOrderDetailClient = () => {
         saleOrderDetail && EDITABLE_STATES.has((saleOrderDetail.state || "").toLowerCase())
     );
     const canEditPricing = canModify && isOrderEditable;
+    const canCancel =
+        canModify &&
+        Boolean(saleOrderDetail && CANCELLABLE_STATES.has((saleOrderDetail.state || "").toLowerCase()));
 
     useEffect(() => {
         setSelectedSaleOrderId(id);
@@ -215,6 +226,43 @@ const SaleOrderDetailClient = () => {
         [currentCompany?.id, loadOrderAndContext, saleOrderDetail, token]
     );
 
+    const handleConfirmed = useCallback(
+        (result: IFSaleOrderLifecycle) => {
+            setIsConfirmModalOpen(false);
+            setPrepNotice(
+                result.prepSkippedReason
+                    ? { orderId: result.saleOrderId, reason: result.prepSkippedReason }
+                    : null
+            );
+            notify("Pedido confirmado", "success", 2500);
+            void loadOrderAndContext(result.saleOrderId, false);
+        },
+        [loadOrderAndContext]
+    );
+
+    const handleCancelOrder = async () => {
+        if (!saleOrderDetail || !token || cancelling) return;
+        const accepted = await confirmDialog({
+            title: "Cancelar pedido",
+            message: `¿Cancelar el pedido ${saleOrderDetail.name}?`,
+            confirmText: "Cancelar pedido",
+            cancelText: "Volver",
+        });
+        if (!accepted) return;
+
+        setCancelling(true);
+        try {
+            await saleOrdersService.cancel(saleOrderDetail.id, token, currentCompany?.id);
+            setPrepNotice(null);
+            notify("Pedido cancelado", "success", 2500);
+        } catch (error) {
+            notify(parseSaleOrderError(error, "No se pudo cancelar el pedido").message, "error", 4500);
+        } finally {
+            setCancelling(false);
+        }
+        await loadOrderAndContext(saleOrderDetail.id, false);
+    };
+
     const contextLinesById = useMemo(() => {
         const map: Record<string, IFSaleOrderPricingContext["lines"][number]> = {};
         for (const ln of pricingContext?.lines || []) {
@@ -333,6 +381,25 @@ const SaleOrderDetailClient = () => {
                                 stylingMode="filled"
                             />
                         </div>
+                        {!isDetailLoading && canCancel && (
+                            <Button
+                                text={cancelling ? "Cancelando..." : "Cancelar pedido"}
+                                type="danger"
+                                stylingMode="outlined"
+                                onClick={() => void handleCancelOrder()}
+                                disabled={cancelling}
+                            />
+                        )}
+                        {!isDetailLoading && canEditPricing && (
+                            <Button
+                                text="Confirmar pedido"
+                                type="default"
+                                stylingMode="contained"
+                                onClick={() => setIsConfirmModalOpen(true)}
+                                disabled={cancelling || savingHeader}
+                                className="!bg-focus-300 !text-variant"
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -351,6 +418,18 @@ const SaleOrderDetailClient = () => {
 
                 {!isDetailLoading && saleOrderDetail && (
                     <>
+                        {prepNotice?.orderId === saleOrderDetail.id && (
+                            <div
+                                role="status"
+                                className="w-full rounded-dx border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-main"
+                            >
+                                <span className="font-semibold">
+                                    El pedido quedó confirmado sin preparación.
+                                </span>{" "}
+                                {getSaleOrderCodeMessage(prepNotice.reason)}
+                            </div>
+                        )}
+
                         <SaleOrderDetailHeader
                             order={saleOrderDetail}
                             pricingContext={pricingContext}
@@ -413,6 +492,15 @@ const SaleOrderDetailClient = () => {
                                 scrolling={{ mode: 'standard' }}
                             />
                         </div>
+
+                        <ConfirmSaleOrderModal
+                            isOpen={isConfirmModalOpen}
+                            saleOrderId={saleOrderDetail.id}
+                            saleOrderName={saleOrderDetail.name}
+                            onClose={() => setIsConfirmModalOpen(false)}
+                            onConfirmed={handleConfirmed}
+                            onNotConfirmable={() => void loadOrderAndContext(saleOrderDetail.id, false)}
+                        />
 
                         <SaleOrderLinePricingModal
                             isOpen={isLineModalOpen}

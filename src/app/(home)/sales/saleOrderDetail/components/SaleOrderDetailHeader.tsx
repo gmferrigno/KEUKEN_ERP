@@ -6,6 +6,7 @@ import {
 } from "@repo/api-contracts/erp";
 import { SelectBox } from "@repo/devextreme";
 import { formatPrice } from "@/app/lib/utils/prittier";
+import { getSaleOrderStateBadge, getSaleOrderStateLabel } from "@/app/lib/constants/saleOrder.constants";
 
 interface HeaderFieldProps {
     label: string;
@@ -45,13 +46,6 @@ export const SaleOrderDetailHeader = ({
     onChangeHeaderPricelist,
     onChangeHeaderReference,
 }: SaleOrderDetailHeaderProps) => {
-    const stateMap: Record<string, string> = {
-        draft: "Borrador",
-        sent: "Enviado",
-        sale: "Venta",
-        cancel: "Cancelado",
-    };
-
     const headerPricelistOptions = useMemo(() => {
         if (!pricingContext) return [];
         const list: Array<{ id: string; label: string }> = [];
@@ -114,12 +108,8 @@ export const SaleOrderDetailHeader = ({
             />
             <HeaderField
                 label="Estado del Pedido"
-                value={stateMap[order.state] || order.state}
-                valueClassName={`inline-flex self-start px-2 py-0.5 rounded text-xs font-semibold ${
-                    order.state === "sale"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400"
-                        : "bg-gray-100 text-gray-800 dark:bg-gray-800/30 dark:text-gray-400"
-                }`}
+                value={getSaleOrderStateLabel(order.state)}
+                valueClassName={`inline-flex self-start px-2 py-0.5 rounded text-xs font-semibold ${getSaleOrderStateBadge(order.state)}`}
             />
             <HeaderField
                 label="Estado de Facturación"

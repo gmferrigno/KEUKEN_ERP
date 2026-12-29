@@ -6,14 +6,22 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { IFSaleOrdersListFilters } from "@repo/api-contracts/erp";
+import { SALE_ORDER_STATES } from "@/app/lib/constants/saleOrder.constants";
+import SaleOrdersFilters from "./components/SaleOrdersFilters";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'saleorders-grid' });
 
 const SaleOrdersClient = () => {
     const { token, loading, currentCompany } = useAuth();
     const gridRef = useRef<any>(null);
-    const [refreshVersion, setRefreshVersion] = useState(0);
+    const [filters, setFilters] = useState<IFSaleOrdersListFilters>({});
+
+    const handleFiltersChange = useCallback((patch: Partial<IFSaleOrdersListFilters>) => {
+        gridRef.current?.instance?.()?.pageIndex(0);
+        setFilters((prev) => ({ ...prev, ...patch }));
+    }, []);
 
     const dataSource = useMemo(() => {
         return new CustomStore({
@@ -31,7 +39,7 @@ const SaleOrdersClient = () => {
                         token,
                         take,
                         skip,
-                        { companyId: currentCompany.id }
+                        { ...filters, companyId: currentCompany.id }
                     );
                     return {
                         data: response.items,
@@ -47,7 +55,7 @@ const SaleOrdersClient = () => {
                 }
             }
         });
-    }, [refreshVersion, token, currentCompany?.id]);
+    }, [filters, token, currentCompany?.id]);
 
     const columns: IGenericDataGridColumn[] = useMemo(() => [
         { dataField: 'id', caption: 'ID', visible: false, allowEditing: false },
@@ -63,18 +71,8 @@ const SaleOrdersClient = () => {
             dataField: 'state',
             caption: 'Estado',
             allowEditing: false,
-            calculateDisplayValue: (rowData: any) => {
-                const stateMap: Record<string, string> = {
-                    draft: 'Borrador',
-                    sale: 'Venta'
-                };
-                return stateMap[rowData.state] || rowData.state;
-            },
             lookup: {
-                dataSource: [
-                    { id: 'draft', name: 'Borrador' },
-                    { id: 'sale', name: 'Venta' }
-                ],
+                dataSource: SALE_ORDER_STATES,
                 valueExpr: 'id',
                 displayExpr: 'name'
             }
@@ -101,12 +99,17 @@ const SaleOrdersClient = () => {
 
     return (
         <div className="flex flex-col w-full h-full rounded-dx">
+            <SaleOrdersFilters filters={filters} onChange={handleFiltersChange} />
             <GenericDataGrid
                 ref={gridRef}
                 gridId="saleorders-grid"
                 keyExpr="id"
                 dataSource={dataSource}
                 remoteOperations={true}
+                filterRow={false}
+                headerFilter={false}
+                searchPanel={{ visible: false }}
+                sorting={{ mode: 'none' }}
                 columns={columns}
                 editing={editing}
                 stateStoring={{
