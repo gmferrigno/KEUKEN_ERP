@@ -1,7 +1,7 @@
-import SectionHeader from "../../components/section/sectionHeader";
+import SectionHeader from "../components/section/sectionHeader";
 import CommercialPlatformsClient from "./index";
 
-const CommercialPlatformsPage = () => {
+export default function CommercialPage() {
     return (
         <div className="flex flex-col w-full h-full gap-y-2 overflow-hidden">
             <SectionHeader title="Plataformas Comerciales" />
@@ -10,6 +10,4 @@ const CommercialPlatformsPage = () => {
             </div>
         </div>
     );
-};
-
-export default CommercialPlatformsPage;
+}

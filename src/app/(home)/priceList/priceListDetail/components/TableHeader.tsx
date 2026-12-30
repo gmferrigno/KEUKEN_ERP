@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from "react";
+import { GenericSectionCard } from "@repo/custom-components";
 import { HeaderSelectBox } from "@repo/devextreme";
 import { NumberBox } from "devextreme-react/number-box";
 import notify from "devextreme/ui/notify";
@@ -167,10 +168,14 @@ export default function TableHeader({
     };
 
     return (
-        <div className="w-full bg-main/5 border border-main/10 rounded-dx p-4 flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-main/70">Operación</label>
+        <GenericSectionCard
+            className="shrink-0 !border-variant/20 !p-2 !gap-1.5"
+            titleClassName="!text-xs"
+            bodyClassName="!p-2 !border-variant/20"
+        >
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-x-2 gap-y-1.5">
+                <div className="flex flex-col gap-0.5">
+                    <label className="text-[11px] text-main/60 leading-tight">Operación</label>
                     <HeaderSelectBox
                         dataSource={operationOptions}
                         valueExpr="id"
@@ -182,10 +187,11 @@ export default function TableHeader({
                         showClearButton={false}
                         stylingMode="filled"
                         disabled={disabled}
+                        width="100%"
                     />
                 </div>
-                <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-main/70">Tipo de Lista</label>
+                <div className="flex flex-col gap-0.5">
+                    <label className="text-[11px] text-main/60 leading-tight">Tipo</label>
                     <HeaderSelectBox
                         dataSource={listTypeOptions}
                         valueExpr="id"
@@ -197,75 +203,77 @@ export default function TableHeader({
                         showClearButton={false}
                         stylingMode="filled"
                         disabled={disabled || isLoadingListTypes}
+                        width="100%"
                     />
                 </div>
-                <div className="flex flex-col gap-1 lg:col-span-2">
-                    <label className="text-xs font-semibold text-main/70">
-                        Lista de Precios
-                    </label>
+                <div className="flex flex-col gap-0.5 col-span-2">
+                    <label className="text-[11px] text-main/60 leading-tight">Lista</label>
                     <HeaderSelectBox
                         dataSource={priceLists}
                         valueExpr="id"
                         displayExpr="name"
                         value={selectedPriceListId}
                         onValueChanged={handlePriceListChange}
-                        placeholder="Seleccione una lista de precios..."
+                        placeholder="Seleccione una lista..."
                         searchEnabled={true}
                         showClearButton={true}
                         stylingMode="filled"
                         disabled={disabled || isLoadingPriceLists}
+                        width="100%"
                     />
                 </div>
-            </div>
 
-            {selectedPriceListId && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-main/10">
-                    <div className="flex flex-col gap-1">
-                        <label className="text-xs font-semibold text-main/70">
-                            Cantidad p/ Cotizar (opcional)
-                        </label>
-                        <NumberBox
-                            value={quoteQty ?? undefined}
-                            onValueChanged={(e) => {
-                                const raw = e.value;
-                                onQuoteQtyChange?.(
-                                    raw !== null && raw !== undefined && Number(raw) > 0
-                                        ? Number(raw)
-                                        : null
-                                );
-                            }}
-                            min={1}
-                            showClearButton={true}
-                            showSpinButtons={true}
-                            placeholder="Catálogo (sin qty)"
-                            stylingMode="filled"
-                            disabled={disabled}
-                        />
-                    </div>
-
-                    {isSaleList && (
-                        <div className="flex flex-col gap-1 sm:col-span-1 lg:col-span-2">
-                            <label className="text-xs font-semibold text-main/70">
-                                Comparar contra Lista de Referencia (PVP sugerido)
+                {selectedPriceListId && (
+                    <>
+                        <div className="flex flex-col gap-0.5">
+                            <label className="text-[11px] text-main/60 leading-tight">
+                                Qty cotizar
                             </label>
-                            <HeaderSelectBox
-                                dataSource={referenceOptions}
-                                valueExpr="id"
-                                displayExpr="label"
-                                value={referencePricelistId}
-                                onValueChanged={(e) =>
-                                    onReferencePricelistChange?.(e.value || null)
-                                }
-                                placeholder="Sin lista de referencia..."
-                                searchEnabled={true}
+                            <NumberBox
+                                value={quoteQty ?? undefined}
+                                onValueChanged={(e) => {
+                                    const raw = e.value;
+                                    onQuoteQtyChange?.(
+                                        raw !== null && raw !== undefined && Number(raw) > 0
+                                            ? Number(raw)
+                                            : null
+                                    );
+                                }}
+                                min={1}
                                 showClearButton={true}
+                                showSpinButtons={true}
+                                placeholder="Catálogo"
                                 stylingMode="filled"
                                 disabled={disabled}
+                                width="100%"
                             />
                         </div>
-                    )}
-                </div>
-            )}
-        </div>
+
+                        {isSaleList && (
+                            <div className="flex flex-col gap-0.5">
+                                <label className="text-[11px] text-main/60 leading-tight">
+                                    Referencia (PVP)
+                                </label>
+                                <HeaderSelectBox
+                                    dataSource={referenceOptions}
+                                    valueExpr="id"
+                                    displayExpr="label"
+                                    value={referencePricelistId}
+                                    onValueChanged={(e) =>
+                                        onReferencePricelistChange?.(e.value || null)
+                                    }
+                                    placeholder="Sin referencia..."
+                                    searchEnabled={true}
+                                    showClearButton={true}
+                                    stylingMode="filled"
+                                    disabled={disabled}
+                                    width="100%"
+                                />
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </GenericSectionCard>
     );
 }

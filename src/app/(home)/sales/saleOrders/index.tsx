@@ -9,7 +9,10 @@ import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { IFSaleOrdersListFilters } from "@repo/api-contracts/erp";
-import { SALE_ORDER_STATES } from "@/app/lib/constants/saleOrder.constants";
+import {
+    SALE_ORDER_INVOICE_STATUSES,
+    SALE_ORDER_STATES,
+} from "@/app/lib/constants/saleOrder.constants";
 import DocumentInvoiceFormModal from "@/app/(home)/accounting/documents/components/DocumentInvoiceFormModal";
 import SaleOrdersFilters from "./components/SaleOrdersFilters";
 
@@ -99,7 +102,16 @@ const SaleOrdersClient = () => {
                 displayExpr: 'name'
             }
         },
-        { dataField: 'invoiceStatus', caption: 'Estado de Factura', allowEditing: false },
+        {
+            dataField: 'invoiceStatus',
+            caption: 'Estado de Factura',
+            allowEditing: false,
+            lookup: {
+                dataSource: SALE_ORDER_INVOICE_STATUSES,
+                valueExpr: 'id',
+                displayExpr: 'name',
+            },
+        },
         { dataField: 'branchName', caption: 'Sucursal', allowEditing: false },
         { dataField: 'userName', caption: 'Usuario', allowEditing: false },
     ], []);

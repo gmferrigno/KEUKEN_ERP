@@ -149,7 +149,7 @@ const PriceListsClient = () => {
             setIsDeleteModalOpen(true);
         },
         onViewDetails: (data: any) => {
-            window.open(`/priceLists/priceListDetail?id=${data.id}`, '_blank');
+            window.open(`/priceList/priceListDetail?id=${data.id}`, '_blank');
         }
     }), [canModify]);
 

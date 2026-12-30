@@ -18,6 +18,18 @@ export const ROUTES = [
     "routeKey": "cashregisters"
   },
   {
+    "id": "accounting/collection-receipts",
+    "parentId": "accounting",
+    "path": "/accounting/collection-receipts",
+    "routeKey": "collection-receipts"
+  },
+  {
+    "id": "accounting/current-accounts",
+    "parentId": "accounting",
+    "path": "/accounting/current-accounts",
+    "routeKey": "current-accounts"
+  },
+  {
     "id": "accounting/documentDetail",
     "parentId": "accounting",
     "path": "/accounting/documentDetail",
@@ -36,6 +48,18 @@ export const ROUTES = [
     "routeKey": "issuance-config"
   },
   {
+    "id": "accounting/payment-orders",
+    "parentId": "accounting",
+    "path": "/accounting/payment-orders",
+    "routeKey": "payment-orders"
+  },
+  {
+    "id": "accounting/perceptions",
+    "parentId": "accounting",
+    "path": "/accounting/perceptions",
+    "routeKey": "perceptions"
+  },
+  {
     "id": "accounting/periods",
     "parentId": "accounting",
     "path": "/accounting/periods",
@@ -48,9 +72,62 @@ export const ROUTES = [
     "routeKey": "taxes"
   },
   {
+    "id": "accounting/withholdings",
+    "parentId": "accounting",
+    "path": "/accounting/withholdings",
+    "routeKey": "withholdings"
+  },
+  {
     "id": "audiences",
     "path": "/audiences",
     "routeKey": "audiences"
+  },
+  {
+    "id": "commercial",
+    "path": "/commercial",
+    "routeKey": "commercial"
+  },
+  {
+    "id": "commercial/discount-definitions",
+    "parentId": "commercial",
+    "path": "/commercial/discount-definitions",
+    "routeKey": "discount-definitions"
+  },
+  {
+    "id": "commercial/paymentMethods",
+    "parentId": "commercial",
+    "path": "/commercial/paymentMethods",
+    "routeKey": "paymentmethods"
+  },
+  {
+    "id": "commercial/paymentTerms",
+    "parentId": "commercial",
+    "path": "/commercial/paymentTerms",
+    "routeKey": "paymentterms"
+  },
+  {
+    "id": "commercial/price-segments",
+    "parentId": "commercial",
+    "path": "/commercial/price-segments",
+    "routeKey": "price-segments"
+  },
+  {
+    "id": "commercial/pricePolicies",
+    "parentId": "commercial",
+    "path": "/commercial/pricePolicies",
+    "routeKey": "pricepolicies"
+  },
+  {
+    "id": "commercial/sales-channels",
+    "parentId": "commercial",
+    "path": "/commercial/sales-channels",
+    "routeKey": "sales-channels"
+  },
+  {
+    "id": "commercial/salesRoutes",
+    "parentId": "commercial",
+    "path": "/commercial/salesRoutes",
+    "routeKey": "salesroutes"
   },
   {
     "id": "customers",
@@ -127,69 +204,21 @@ export const ROUTES = [
     "routeKey": "mapa"
   },
   {
-    "id": "priceLists",
-    "path": "/priceLists",
-    "routeKey": "pricelists"
+    "id": "priceList",
+    "path": "/priceList",
+    "routeKey": "pricelist"
   },
   {
-    "id": "priceLists/commercial-platforms",
-    "parentId": "priceLists",
-    "path": "/priceLists/commercial-platforms",
-    "routeKey": "commercial-platforms"
-  },
-  {
-    "id": "priceLists/discount-definitions",
-    "parentId": "priceLists",
-    "path": "/priceLists/discount-definitions",
-    "routeKey": "discount-definitions"
-  },
-  {
-    "id": "priceLists/listTypes",
-    "parentId": "priceLists",
-    "path": "/priceLists/listTypes",
+    "id": "priceList/listTypes",
+    "parentId": "priceList",
+    "path": "/priceList/listTypes",
     "routeKey": "listtypes"
   },
   {
-    "id": "priceLists/paymentMethods",
-    "parentId": "priceLists",
-    "path": "/priceLists/paymentMethods",
-    "routeKey": "paymentmethods"
-  },
-  {
-    "id": "priceLists/paymentTerms",
-    "parentId": "priceLists",
-    "path": "/priceLists/paymentTerms",
-    "routeKey": "paymentterms"
-  },
-  {
-    "id": "priceLists/price-segments",
-    "parentId": "priceLists",
-    "path": "/priceLists/price-segments",
-    "routeKey": "price-segments"
-  },
-  {
-    "id": "priceLists/priceListDetail",
-    "parentId": "priceLists",
-    "path": "/priceLists/priceListDetail",
+    "id": "priceList/priceListDetail",
+    "parentId": "priceList",
+    "path": "/priceList/priceListDetail",
     "routeKey": "pricelistdetail"
-  },
-  {
-    "id": "priceLists/pricePolicies",
-    "parentId": "priceLists",
-    "path": "/priceLists/pricePolicies",
-    "routeKey": "pricepolicies"
-  },
-  {
-    "id": "priceLists/sales-channels",
-    "parentId": "priceLists",
-    "path": "/priceLists/sales-channels",
-    "routeKey": "sales-channels"
-  },
-  {
-    "id": "priceLists/salesRoutes",
-    "parentId": "priceLists",
-    "path": "/priceLists/salesRoutes",
-    "routeKey": "salesroutes"
   },
   {
     "id": "products",
@@ -405,6 +434,11 @@ export const FIRST_LEVEL_ROUTES = [
     "routeKey": "audiences"
   },
   {
+    "id": "commercial",
+    "path": "/commercial",
+    "routeKey": "commercial"
+  },
+  {
     "id": "customers",
     "path": "/customers",
     "routeKey": "customers"
@@ -425,9 +459,9 @@ export const FIRST_LEVEL_ROUTES = [
     "routeKey": "mapa"
   },
   {
-    "id": "priceLists",
-    "path": "/priceLists",
-    "routeKey": "pricelists"
+    "id": "priceList",
+    "path": "/priceList",
+    "routeKey": "pricelist"
   },
   {
     "id": "products",

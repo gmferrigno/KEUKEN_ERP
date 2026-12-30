@@ -14,13 +14,17 @@ const SALE_ORDER_STATE_DOTS: Record<string, string> = {
     cancel: "bg-red-500",
 };
 
-const SALE_ORDER_INVOICE_STATUS_LABELS: Record<string, string> = {
-    no: "Sin facturar",
-    to_invoice: "Por facturar",
-    invoiced: "Facturado",
-    partial: "Parcial",
-    upselling: "Upselling",
-};
+export const SALE_ORDER_INVOICE_STATUSES = [
+    { id: "no", name: "Sin facturar" },
+    { id: "to_invoice", name: "Para Facturar" },
+    { id: "invoiced", name: "Facturado" },
+    { id: "partial", name: "Parcial" },
+    { id: "upselling", name: "Sobre venta" },
+];
+
+const SALE_ORDER_INVOICE_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+    SALE_ORDER_INVOICE_STATUSES.map((s) => [s.id, s.name])
+);
 
 const SALE_ORDER_INVOICE_STATUS_DOTS: Record<string, string> = {
     no: "bg-main/40",

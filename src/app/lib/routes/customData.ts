@@ -14,13 +14,14 @@ export type TRouteKey =
     'accounting' | 'brands' | 'countries' | 'states' | 'cities' |
     'taxcategories' | 'currencies' | 'currencyrates' | 'paymentmethods' | 'paymentterms' | 'periods' |
     'cashregisters' | 'delivery' | 'routes' | 'zones' | 'vehicles' | 'documents' |
-    'pricelists' | 'listtypes' | 'pricepolicies' | 'discount-definitions' | 'saleorders' | 'salesroutes' |
+    'commercial' | 'pricelist' | 'listtypes' | 'pricepolicies' | 'discount-definitions' | 'saleorders' | 'salesroutes' |
     'salebillingmodes' | 'uom-categories' | 'sales-channels' | 'price-segments' | 'productdetail' | 'taxes' |
-    'serial-numbers' | 'consignments' | 'partners' | 'customers' | 'addresses' | 'commercial-platforms' |
-    'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'system' |
+    'serial-numbers' | 'consignments' | 'partners' | 'customers' | 'addresses' |
+    'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'documentdetail' | 'system' |
     'audit' | 'localization' | 'structure' | 'branches' | 'establishments' | 'logisticcenters' | 'audiences' | 'details' | 'mapa' | 'companies' | 'combos' |
     'sysadmin' | 'licenses' | 'firebird' |
-    'inbound-receipts' | 'purchase-orders' | 'standard-price-sync' | 'packages' | 'issuance-config';
+    'inbound-receipts' | 'purchase-orders' | 'standard-price-sync' | 'packages' | 'issuance-config' |
+    'payment-orders' | 'withholdings' | 'perceptions' | 'collection-receipts' | 'current-accounts';
 
 export type TCustomDataRoutes = Record<TRouteKey, ICustomDataRoute>;
 
@@ -110,10 +111,35 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Cajas',
         position: 215
     },
+    'payment-orders': {
+        icon: 'money',
+        text: 'Órdenes de Pago',
+        position: 216,
+    },
+    'collection-receipts': {
+        icon: 'money',
+        text: 'Recibos de Cobro',
+        position: 217,
+    },
+    'current-accounts': {
+        icon: 'card',
+        text: 'Cuenta Corriente',
+        position: 218,
+    },
+    withholdings: {
+        icon: 'percent',
+        text: 'Retenciones',
+        position: 219,
+    },
+    perceptions: {
+        icon: 'percent',
+        text: 'Percepciones',
+        position: 220,
+    },
     taxes: {
         icon: 'percent',
         text: 'Impuestos',
-        position: 220
+        position: 221
     },
     sales: {
         icon: 'cart',
@@ -281,15 +307,26 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Documentos',
         position: 225
     },
+    documentdetail: {
+        icon: 'doc',
+        text: 'Detalle del Documento',
+        position: 226
+    },
     'issuance-config': {
         icon: 'preferences',
         text: 'Reglas de Emisión',
         position: 230
     },
-    pricelists: {
-        icon: 'money',
+    commercial: {
+        icon: 'globe',
         text: 'Comercial',
         position: 10,
+        parentSubText: 'Plataformas Comerciales'
+    },
+    pricelist: {
+        icon: 'money',
+        text: 'Listas de Precios',
+        position: 12,
         parentSubText: 'Listas de Precios'
     },
     pricelistdetail: {
@@ -381,11 +418,6 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         icon: 'box',
         text: 'Bultos WMS',
         position: 5
-    },
-    'commercial-platforms': {
-        icon: 'globe',
-        text: 'Plataformas Comerciales',
-        position: 20
     },
     system: {
         icon: 'preferences',

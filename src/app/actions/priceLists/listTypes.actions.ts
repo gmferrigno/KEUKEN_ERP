@@ -5,5 +5,5 @@ import { requireAuthToken } from "@/lib/server/requireAuth";
 
 export async function revalidateListTypes() {
     if (!(await requireAuthToken())) return;
-    revalidatePath("/priceLists/listTypes");
+    revalidatePath("/priceList/listTypes");
 }

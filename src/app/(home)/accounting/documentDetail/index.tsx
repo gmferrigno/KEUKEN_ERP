@@ -7,16 +7,24 @@ import { GenericTabs, type ITabItem } from "@repo/custom-components";
 import { Button, type IGenericDataGridColumn } from "@repo/devextreme";
 import {
     IFCodelistDocumentType,
+    IFDocument,
     IFDocumentFull,
 } from "@repo/api-contracts/erp";
 import { documentsService } from "@repo/erp-services/documents.service";
 import { codelistsService } from "@repo/erp-services/codelists.service";
 import GenericEmpty from "@/components/GenericEmpty";
 import SectionHeader from "@/app/(home)/components/section/sectionHeader";
+import { getDocumentStatusLabel } from "@/app/lib/constants/document.constants";
+import { canDo } from "@repo/access";
 import { useAuth } from "@/contexts/AuthContext";
 import DocumentInvoiceFormModal from "../documents/components/DocumentInvoiceFormModal";
 import DocumentDetailHeader from "./components/DocumentDetailHeader";
+import DocumentDetailSearch, {
+    type DocumentSearchOption,
+} from "./components/DocumentDetailSearch";
 import DocumentLifecycleActions from "./components/DocumentLifecycleActions";
+import DocumentPaymentModal from "./components/DocumentPaymentModal";
+import DocumentRecalculatePerceptionsModal from "./components/DocumentRecalculatePerceptionsModal";
 import DocumentRecordGrid from "./components/DocumentRecordGrid";
 import {
     asString,
@@ -26,13 +34,28 @@ import {
     pickField,
 } from "./lib/recordFields";
 
+function buildDocumentSearchLabel(
+    doc: Pick<IFDocument, "documentNumber" | "unDocumentTypeCode" | "status">,
+    typeNameByCode: Record<number, string>
+): string {
+    const typeName = typeNameByCode[doc.unDocumentTypeCode];
+    const number = doc.documentNumber?.trim() || "Sin número";
+    const status = getDocumentStatusLabel(doc.status);
+    return [typeName, number, status].filter(Boolean).join(" · ");
+}
+
 const DocumentDetailClient = () => {
-    const { token, currentCompany, loading: authLoading } = useAuth();
+    const { token, currentCompany, loading: authLoading, permissions, isSuperAdmin } =
+        useAuth();
     const searchParams = useSearchParams();
     const id = searchParams.get("id");
+    const searchScope = `${currentCompany?.id ?? ""}:${Boolean(token)}`;
 
     const [detail, setDetail] = useState<IFDocumentFull | null>(null);
+    const [documents, setDocuments] = useState<IFDocument[]>([]);
     const [editOpen, setEditOpen] = useState(false);
+    const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+    const [recalcPerceptionsOpen, setRecalcPerceptionsOpen] = useState(false);
     const [paymentsPayload, setPaymentsPayload] = useState<{
         schedule: Record<string, unknown>[];
         payments: Record<string, unknown>[];
@@ -46,14 +69,26 @@ const DocumentDetailClient = () => {
     useEffect(() => {
         if (!token || !currentCompany?.id) return;
         let cancelled = false;
-        codelistsService
-            .getDocumentTypes(token, currentCompany.id)
-            .then((types) => {
-                if (!cancelled) setDocumentTypes(Array.isArray(types) ? types : []);
+
+        Promise.all([
+            codelistsService.getDocumentTypes(token, currentCompany.id),
+            documentsService.getAll(
+                { company_id: currentCompany.id, limit: 500, offset: 0 },
+                token,
+                currentCompany.id
+            ),
+        ])
+            .then(([types, docsRes]) => {
+                if (cancelled) return;
+                setDocumentTypes(Array.isArray(types) ? types : []);
+                setDocuments(docsRes.items || []);
             })
             .catch(() => {
-                if (!cancelled) setDocumentTypes([]);
+                if (cancelled) return;
+                setDocumentTypes([]);
+                setDocuments([]);
             });
+
         return () => {
             cancelled = true;
         };
@@ -120,7 +155,38 @@ const DocumentDetailClient = () => {
         void loadDetail(id, true);
     }, [id, token, loadDetail]);
 
+    const canRegisterPayment = useMemo(() => {
+        if (isSuperAdmin) return true;
+        return permissions
+            ? canDo("modify", ["issuanceConfig"], permissions)
+            : false;
+    }, [permissions, isSuperAdmin]);
+
+    const typeNameByCode = useMemo(() => {
+        const map: Record<number, string> = {};
+        for (const type of documentTypes) {
+            map[type.code] = type.name;
+        }
+        return map;
+    }, [documentTypes]);
+
+    const documentOptions = useMemo<DocumentSearchOption[]>(
+        () =>
+            documents.map((doc) => ({
+                id: doc.id,
+                label: buildDocumentSearchLabel(doc, typeNameByCode),
+            })),
+        [documents, typeNameByCode]
+    );
+
     const header = detail?.header ?? null;
+    const documentStatus = asString(
+        pickField(header, "status"),
+        ""
+    ).toLowerCase();
+    const canRecalculatePerceptions =
+        canRegisterPayment &&
+        (documentStatus === "draft" || documentStatus === "validated");
     const currency = asString(
         pickField(header, "currency_code", "currencyCode"),
         "ARS"
@@ -128,13 +194,26 @@ const DocumentDetailClient = () => {
     const typeCode = pickField(header, "un_document_type_code", "unDocumentTypeCode");
     const typeName =
         typeof typeCode === "number"
-            ? documentTypes.find((t) => t.code === typeCode)?.name
+            ? typeNameByCode[typeCode]
             : null;
 
     const documentNumber = asString(
         pickField(header, "document_number", "documentNumber"),
         ""
     );
+    const selectedLabel = useMemo(() => {
+        if (documentNumber) {
+            return [
+                typeName,
+                documentNumber,
+                getDocumentStatusLabel(documentStatus),
+            ]
+                .filter(Boolean)
+                .join(" · ");
+        }
+        return documentOptions.find((d) => d.id === id)?.label || null;
+    }, [documentNumber, typeName, documentStatus, documentOptions, id]);
+
     const headerTitle = documentNumber
         ? `Comprobante: ${documentNumber}`
         : loading
@@ -366,6 +445,17 @@ const DocumentDetailClient = () => {
                 calculateDisplayValue: (row: Record<string, unknown>) =>
                     formatDate(pickField(row, "created_at", "createdAt", "date", "paid_at")),
             },
+            {
+                dataField: "withholdings",
+                caption: "Retenciones",
+                calculateDisplayValue: (row: Record<string, unknown>) => {
+                    const raw = pickField(row, "withholdings", "withholding_taxes");
+                    if (Array.isArray(raw) && raw.length) return String(raw.length);
+                    const n = pickField(row, "withholdings_count", "withholdingsCount");
+                    return n != null ? String(n) : "—";
+                },
+                width: 100,
+            },
         ],
         [currency]
     );
@@ -470,6 +560,19 @@ const DocumentDetailClient = () => {
                 label: "Impuestos",
                 content: (
                     <div className="w-full h-full min-h-0 flex flex-col gap-2 p-2">
+                        <div className="flex items-center justify-between gap-2 px-1 shrink-0">
+                            <p className="text-xs text-main/50 m-0">Impuestos por línea</p>
+                            {canRecalculatePerceptions && (
+                                <Button
+                                    text="Recalcular percepciones"
+                                    icon="refresh"
+                                    stylingMode="outlined"
+                                    height={28}
+                                    disabled={loading}
+                                    onClick={() => setRecalcPerceptionsOpen(true)}
+                                />
+                            )}
+                        </div>
                         <div className="flex-1 min-h-0">
                             <DocumentRecordGrid
                                 gridId={`document-${id}-line-taxes`}
@@ -481,17 +584,17 @@ const DocumentDetailClient = () => {
                                 refreshDisabled={loading}
                             />
                         </div>
-                        {(detail.taxAggregates?.length ?? 0) > 0 && (
-                            <div className="h-1/3 min-h-[160px]">
-                                <p className="text-xs text-main/50 px-1 pb-1">Agregados</p>
-                                <DocumentRecordGrid
-                                    gridId={`document-${id}-tax-aggregates`}
-                                    rows={detail.taxAggregates ?? []}
-                                    columns={aggregateColumns}
-                                    noDataText="Sin agregados de impuestos"
-                                />
-                            </div>
-                        )}
+                        <div className="h-1/3 min-h-[160px]">
+                            <p className="text-xs text-main/50 px-1 pb-1">
+                                Agregados (incl. percepciones)
+                            </p>
+                            <DocumentRecordGrid
+                                gridId={`document-${id}-tax-aggregates`}
+                                rows={detail.taxAggregates ?? []}
+                                columns={aggregateColumns}
+                                noDataText="Sin agregados de impuestos"
+                            />
+                        </div>
                     </div>
                 ),
             },
@@ -516,7 +619,19 @@ const DocumentDetailClient = () => {
                 content: (
                     <div className="w-full h-full min-h-0 flex flex-col gap-2 p-2 overflow-hidden">
                         <div className="flex-1 min-h-0 flex flex-col">
-                            <p className="text-xs text-main/50 px-1 pb-1 shrink-0">Pagos</p>
+                            <div className="flex items-center justify-between gap-2 px-1 pb-1 shrink-0">
+                                <p className="text-xs text-main/50 m-0">Pagos</p>
+                                {canRegisterPayment && id && (
+                                    <Button
+                                        text="Registrar pago"
+                                        icon="plus"
+                                        stylingMode="outlined"
+                                        height={28}
+                                        disabled={loading}
+                                        onClick={() => setPaymentModalOpen(true)}
+                                    />
+                                )}
+                            </div>
                             <div className="flex-1 min-h-0">
                                 <DocumentRecordGrid
                                     gridId={`document-${id}-payments`}
@@ -583,6 +698,8 @@ const DocumentDetailClient = () => {
         paymentsError,
         loading,
         loadDetail,
+        canRegisterPayment,
+        canRecalculatePerceptions,
     ]);
 
     const failedTabs: ITabItem[] = useMemo(() => {
@@ -625,26 +742,32 @@ const DocumentDetailClient = () => {
         <div className="flex flex-col w-full h-full min-h-0 gap-y-1.5 overflow-hidden rounded-dx font-sans">
             <SectionHeader title={headerTitle}>
                 <p className="text-xs text-main/50">
-                    Cabecera, líneas, impuestos, vínculos y pagos del comprobante.
+                    Buscá un comprobante para consultar cabecera, líneas, impuestos, vínculos y pagos.
                 </p>
             </SectionHeader>
 
             <div className="flex-1 flex flex-col min-h-0 gap-1.5 overflow-hidden">
-                <div className="w-full flex flex-wrap items-center justify-between gap-2 shrink-0 px-0.5">
-                    <p className="text-xs text-main/50 truncate min-w-0">
-                        {id ? `ID: ${id}` : "Sin comprobante seleccionado"}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {detail && id && (
-                            <DocumentLifecycleActions
-                                key={id}
-                                documentId={id}
-                                detail={detail}
-                                onChanged={() => void loadDetail(id, false)}
-                                onEditDraft={() => setEditOpen(true)}
-                            />
-                        )}
-                        {id && (
+                <div className="w-full flex items-center gap-2 shrink-0">
+                    <div className="flex-1 min-w-0">
+                        <DocumentDetailSearch
+                            key={`${searchScope}:${id ? "selected" : "empty"}`}
+                            value={id || null}
+                            documents={documentOptions}
+                            selectedLabel={selectedLabel}
+                            disabled={authLoading || !token}
+                        />
+                    </div>
+                    {id && (
+                        <div className="flex shrink-0 items-center gap-2">
+                            {detail && (
+                                <DocumentLifecycleActions
+                                    key={id}
+                                    documentId={id}
+                                    detail={detail}
+                                    onChanged={() => void loadDetail(id, false)}
+                                    onEditDraft={() => setEditOpen(true)}
+                                />
+                            )}
                             <Button
                                 icon="refresh"
                                 hint="Actualizar"
@@ -652,8 +775,8 @@ const DocumentDetailClient = () => {
                                 disabled={loading}
                                 onClick={() => void loadDetail(id, true)}
                             />
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-y-2">
@@ -666,7 +789,7 @@ const DocumentDetailClient = () => {
                     ) : !id ? (
                         <GenericEmpty
                             title="Ningún comprobante seleccionado"
-                            description="Abrí un comprobante desde el listado de documentos."
+                            description="Utilizá el buscador de arriba para abrir la ficha."
                         />
                     ) : loadError && !detail ? (
                         <div className="w-full flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -709,6 +832,25 @@ const DocumentDetailClient = () => {
                         setEditOpen(false);
                         void loadDetail(id, false);
                     }}
+                />
+            )}
+
+            {id && (
+                <DocumentPaymentModal
+                    isOpen={paymentModalOpen}
+                    documentId={id}
+                    schedule={paymentsPayload.schedule}
+                    onClose={() => setPaymentModalOpen(false)}
+                    onSuccess={() => void loadDetail(id, false)}
+                />
+            )}
+
+            {id && (
+                <DocumentRecalculatePerceptionsModal
+                    isOpen={recalcPerceptionsOpen}
+                    documentId={id}
+                    onClose={() => setRecalcPerceptionsOpen(false)}
+                    onSuccess={() => void loadDetail(id, false)}
                 />
             )}
         </div>

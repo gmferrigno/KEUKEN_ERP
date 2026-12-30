@@ -1,0 +1,68 @@
+import { ApiError } from "@repo/erp-api-client";
+
+export function asString(value: unknown, fallback = "—"): string {
+    if (value == null || value === "") return fallback;
+    return String(value);
+}
+
+export function asNumber(value: unknown): number | null {
+    if (value == null || value === "") return null;
+    const n = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(n) ? n : null;
+}
+
+export function asRecord(value: unknown): Record<string, unknown> | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
+}
+
+export function pickField(
+    row: Record<string, unknown> | null | undefined,
+    ...keys: string[]
+): unknown {
+    if (!row) return null;
+    for (const key of keys) {
+        if (row[key] != null && row[key] !== "") return row[key];
+    }
+    return null;
+}
+
+/** Extrae id de recibo desde respuestas create sin schema. */
+export function extractReceiptId(payload: unknown): string | null {
+    const row = asRecord(payload);
+    if (!row) return null;
+    const nested =
+        asRecord(row.data) ||
+        asRecord(row.receipt) ||
+        asRecord(row.result) ||
+        asRecord(row.item);
+    const id =
+        pickField(row, "id", "receipt_id", "receiptId") ??
+        (nested ? pickField(nested, "id", "receipt_id", "receiptId") : null);
+    return id != null ? String(id) : null;
+}
+
+export function sumLineAmounts(
+    lines: Array<{ amount: number | null | undefined }>
+): number {
+    return lines.reduce((acc, line) => acc + (asNumber(line.amount) ?? 0), 0);
+}
+
+export function formatMoney(value: unknown, currency = "ARS"): string {
+    const n = asNumber(value);
+    if (n == null) return "—";
+    try {
+        return new Intl.NumberFormat("es-AR", {
+            style: "currency",
+            currency,
+        }).format(n);
+    } catch {
+        return String(n);
+    }
+}
+
+export function mapError(error: unknown, fallback: string): string {
+    if (error instanceof ApiError && error.message) return error.message;
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
+}
