@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DateBox } from "devextreme-react/date-box";
 import { TextBox } from "devextreme-react/text-box";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
@@ -29,7 +28,6 @@ import {
     formatMoney,
     mapError,
     resolveCurrentAccountId,
-    toIsoDate,
 } from "./lib/currentAccountFields";
 
 type PartnerType = "customer" | "supplier";
@@ -44,9 +42,6 @@ const CurrentAccountsClient = () => {
     const [resolving, setResolving] = useState(false);
 
     const [branches, setBranches] = useState<IFBranch[]>([]);
-    const [branchId, setBranchId] = useState<string | null>(null);
-    const [fromDate, setFromDate] = useState<Date | null>(null);
-    const [toDate, setToDate] = useState<Date | null>(null);
 
     const [balance, setBalance] = useState<IFCurrentAccountBalance | null>(null);
     const [movements, setMovements] = useState<IFCurrentAccountMovement[]>([]);
@@ -172,16 +167,13 @@ const CurrentAccountsClient = () => {
             const [bal, statement] = await Promise.all([
                 currentAccountsService.getBalance(
                     ccId.trim(),
-                    { branchId: branchId || undefined },
+                    {},
                     token,
                     currentCompany.id
                 ),
                 currentAccountsService.getStatement(
                     ccId.trim(),
                     {
-                        branchId: branchId || undefined,
-                        fromDate: toIsoDate(fromDate) || undefined,
-                        toDate: toIsoDate(toDate) || undefined,
                         limit: 200,
                         offset: 0,
                     },
@@ -205,7 +197,7 @@ const CurrentAccountsClient = () => {
         } finally {
             setLoading(false);
         }
-    }, [token, currentCompany?.id, ccId, branchId, fromDate, toDate]);
+    }, [token, currentCompany?.id, ccId]);
 
     const columns: IGenericDataGridColumn[] = useMemo(
         () => [
@@ -339,57 +331,13 @@ const CurrentAccountsClient = () => {
                             placeholder="UUID cuenta corriente"
                         />
                     </div>
-                    <div className="flex flex-col gap-0.5">
-                        <label className="text-[11px] text-main/60 leading-tight">Sucursal</label>
-                        <SelectBox
-                            dataSource={branches}
-                            valueExpr="id"
-                            displayExpr={(b: IFBranch) =>
-                                b ? `${b.code} · ${b.name}` : ""
-                            }
-                            value={branchId}
-                            searchEnabled
-                            showClearButton
-                            stylingMode="filled"
-                            placeholder="Todas"
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setBranchId(e.value || null);
-                            }}
-                            width="100%"
+                    <div className="flex items-end justify-end gap-1.5 col-span-2 md:col-span-1 md:col-start-4 xl:col-start-8">
+                        <Button
+                            text="Ajuste"
+                            stylingMode="outlined"
+                            disabled={!canModify || !ccId.trim() || !ccResolved}
+                            onClick={() => setAdjustOpen(true)}
                         />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                        <label className="text-[11px] text-main/60 leading-tight">Desde</label>
-                        <DateBox
-                            value={fromDate ?? undefined}
-                            type="date"
-                            displayFormat="dd/MM/yyyy"
-                            stylingMode="filled"
-                            showClearButton
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setFromDate(e.value ? (e.value as Date) : null);
-                            }}
-                            width="100%"
-                        />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                        <label className="text-[11px] text-main/60 leading-tight">Hasta</label>
-                        <DateBox
-                            value={toDate ?? undefined}
-                            type="date"
-                            displayFormat="dd/MM/yyyy"
-                            stylingMode="filled"
-                            showClearButton
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setToDate(e.value ? (e.value as Date) : null);
-                            }}
-                            width="100%"
-                        />
-                    </div>
-                    <div className="flex items-end gap-1.5">
                         <Button
                             text={loading ? "…" : "Consultar"}
                             type="default"
@@ -397,12 +345,6 @@ const CurrentAccountsClient = () => {
                             disabled={loading || !ccId.trim()}
                             onClick={() => void loadAccount()}
                             className="!bg-focus-300 !text-variant"
-                        />
-                        <Button
-                            text="Ajuste"
-                            stylingMode="outlined"
-                            disabled={!canModify || !ccId.trim() || !ccResolved}
-                            onClick={() => setAdjustOpen(true)}
                         />
                     </div>
                 </div>
@@ -451,7 +393,7 @@ const CurrentAccountsClient = () => {
                         ccId.trim()
                             ? loading
                                 ? "Cargando..."
-                                : "Sin movimientos para los filtros"
+                                : "Sin movimientos"
                             : "Consultá una cuenta corriente"
                     }
                 />
@@ -462,7 +404,6 @@ const CurrentAccountsClient = () => {
                     isOpen={adjustOpen}
                     ccId={ccId.trim()}
                     branches={branches}
-                    defaultBranchId={branchId}
                     partnerType={partnerType}
                     partnerId={partnerId}
                     onClose={() => setAdjustOpen(false)}

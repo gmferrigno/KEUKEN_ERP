@@ -86,51 +86,53 @@ const ConsignmentsClient = () => {
   ], []);
 
   return (
-    <div className="flex flex-col w-full h-full rounded-dx">
-      <GenericDataGrid
-        ref={gridRef}
-        gridId="consignments-grid"
-        keyExpr="id"
-        dataSource={dataSource}
-        remoteOperations={true}
-        columns={columns}
-        export={{
-          enabled: true,
-          fileName: "Consignaciones",
-        }}
-        editing={{
-          allowAdding: true,
-          allowUpdating: false,
-          allowDeleting: false,
-          useIcons: true,
-          onAdd: () => {
-            setSelectedItem(null);
-            setIsModalOpen(true);
-          },
-        }}
-        actions={[
-          {
-            icon: "undo",
-            hint: "Devolución de consignación",
-            visible: (data: any) => {
-              if (!data) return false;
-              const pending = Number(data.quantity || 0) - Number(data.returnedQuantity || 0);
-              return pending > 0;
+    <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden">
+      <div className="flex-1 min-h-0">
+        <GenericDataGrid
+          ref={gridRef}
+          gridId="consignments-grid"
+          keyExpr="id"
+          dataSource={dataSource}
+          remoteOperations={true}
+          columns={columns}
+          export={{
+            enabled: true,
+            fileName: "Consignaciones",
+          }}
+          editing={{
+            allowAdding: true,
+            allowUpdating: false,
+            allowDeleting: false,
+            useIcons: true,
+            onAdd: () => {
+              setSelectedItem(null);
+              setIsModalOpen(true);
             },
-            onClick: (data) => {
-              setSelectedItem(data);
-              setIsReturnModalOpen(true);
+          }}
+          actions={[
+            {
+              icon: "undo",
+              hint: "Devolución de consignación",
+              visible: (data: any) => {
+                if (!data) return false;
+                const pending = Number(data.quantity || 0) - Number(data.returnedQuantity || 0);
+                return pending > 0;
+              },
+              onClick: (data) => {
+                setSelectedItem(data);
+                setIsReturnModalOpen(true);
+              }
             }
-          }
-        ]}
-        stateStoring={{
-          enabled: true,
-          type: "custom",
-          storageKey: "consignments-grid",
-          customLoad,
-          customSave,
-        }}
-      />
+          ]}
+          stateStoring={{
+            enabled: true,
+            type: "custom",
+            storageKey: "consignments-grid",
+            customLoad,
+            customSave,
+          }}
+        />
+      </div>
       <ConsignmentModal
         isOpen={isModalOpen}
         onClose={() => {

@@ -2,7 +2,7 @@
 
 import { stockService } from "@repo/erp-services/stock.service";
 import { IFStockByLotsParams } from "@repo/api-contracts/erp";
-import { escapeHtml, escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn  } from '@repo/devextreme';
+import { escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import { formatQualityState } from "@/lib/utils/formatter.helper";
@@ -58,7 +58,7 @@ const StockByAllList = () => {
             allowFiltering: true,
             allowHeaderFiltering: true,
             cellTemplate: (container: HTMLElement, options: any) => {
-                container.innerHTML = `<span class="px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded-full font-mono uppercase">${escapeHtmlValue(options.value)}</span>`;
+                container.innerHTML = `<span class="px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded font-mono uppercase">${escapeHtmlValue(options.value)}</span>`;
             }
         },
         {
@@ -180,60 +180,61 @@ const StockByAllList = () => {
     ], []);
 
     return (
-        <div className="w-full h-full relative flex flex-col min-h-0">
-            <GenericDataGrid
-                ref={gridRef}
-                dataSource={dataSource}
-                columns={columns}
-                gridId="stock"
-                remoteOperations={{
-                    filtering: true,
-                    paging: true,
-                    sorting: true
-                }}
-                className="custom-grid-styles"
-                keyExpr="virtualId"
-                allowColumnResizing={true}
-                columnResizingMode="nextColumn"
-                sorting={{ mode: 'multiple' }}
-                columnDefaults={{ allowFiltering: true, allowHeaderFiltering: true }}
-                width="100%"
-                columnAutoWidth={false}
-                showBorders={true}
-                filterRow={true}
-                headerFilter={true}
-                filterPanel={true}
-                stateStoring={{
-                    enabled: true,
-                    customLoad: customLoad,
-                    customSave: customSave,
-                }}
-                searchPanel={{
-                    visible: false,
-                    width: 240,
-                    placeholder: "Buscar stock...",
-                    highlightSearchText: true
-                }}
-                columnChooser={true}
-                paging={{
-                    enabled: true,
-                    pageSize: 20,
-                    pageSizes: [10, 20, 50, 100]
-                }}
-                export={{
-                    enabled: true,
-                    fileName: 'Stock',
-                    allowExportSelectedData: true,
-                    formats: ['xlsx']
-                }}
-                showDefaultToolbarItems={true}
-                toolbarItems={[
-                    { name: 'exportButton', location: 'after' },
-                    { name: 'columnChooserButton', location: 'after' },
-                    { name: 'searchPanel', location: 'after' },
-                ]}
-            >
-            </GenericDataGrid>
+        <div className="flex flex-col w-full h-full min-h-0 gap-2">
+            <div className="flex-1 min-h-0">
+                <GenericDataGrid
+                    ref={gridRef}
+                    dataSource={dataSource}
+                    columns={columns}
+                    gridId="stock"
+                    remoteOperations={{
+                        filtering: true,
+                        paging: true,
+                        sorting: true
+                    }}
+                    className="custom-grid-styles"
+                    keyExpr="virtualId"
+                    allowColumnResizing={true}
+                    columnResizingMode="nextColumn"
+                    sorting={{ mode: 'multiple' }}
+                    columnDefaults={{ allowFiltering: true, allowHeaderFiltering: true }}
+                    width="100%"
+                    columnAutoWidth={false}
+                    showBorders={true}
+                    filterRow={true}
+                    headerFilter={true}
+                    filterPanel={true}
+                    stateStoring={{
+                        enabled: true,
+                        customLoad: customLoad,
+                        customSave: customSave,
+                    }}
+                    searchPanel={{
+                        visible: false,
+                        width: 240,
+                        placeholder: "Buscar stock...",
+                        highlightSearchText: true
+                    }}
+                    columnChooser={true}
+                    paging={{
+                        enabled: true,
+                        pageSize: 20,
+                        pageSizes: [10, 20, 50, 100]
+                    }}
+                    export={{
+                        enabled: true,
+                        fileName: 'Stock',
+                        allowExportSelectedData: true,
+                        formats: ['xlsx']
+                    }}
+                    showDefaultToolbarItems={true}
+                    toolbarItems={[
+                        { name: 'exportButton', location: 'after' },
+                        { name: 'columnChooserButton', location: 'after' },
+                        { name: 'searchPanel', location: 'after' },
+                    ]}
+                />
+            </div>
         </div>
     );
 };

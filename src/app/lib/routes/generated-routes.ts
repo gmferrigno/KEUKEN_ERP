@@ -163,12 +163,6 @@ export const ROUTES = [
     "routeKey": "localization"
   },
   {
-    "id": "localization/cities",
-    "parentId": "localization",
-    "path": "/localization/cities",
-    "routeKey": "cities"
-  },
-  {
     "id": "localization/countries",
     "parentId": "localization",
     "path": "/localization/countries",
@@ -185,12 +179,6 @@ export const ROUTES = [
     "parentId": "localization",
     "path": "/localization/currencyRates",
     "routeKey": "currencyrates"
-  },
-  {
-    "id": "localization/states",
-    "parentId": "localization",
-    "path": "/localization/states",
-    "routeKey": "states"
   },
   {
     "id": "localization/taxCategories",

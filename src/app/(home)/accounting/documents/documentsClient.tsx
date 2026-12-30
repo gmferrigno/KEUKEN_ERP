@@ -3,19 +3,23 @@
 import { canDo } from "@repo/access";
 import { documentsService } from "@repo/erp-services/documents.service";
 import { codelistsService } from "@repo/erp-services/codelists.service";
-import { IBDocumentsListParams, IFCodelistDocumentType } from "@repo/api-contracts/erp";
+import {
+    IBDocumentsListParams,
+    IFCodelistDocumentType,
+    parseDevExtremeFilterToBackend,
+} from "@repo/api-contracts/erp";
 import { escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import CustomStore from "devextreme/data/custom_store";
 import { CheckBox } from 'devextreme-react/check-box';
 import notify from "devextreme/ui/notify";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import DocumentsFilters, {
-    type TDocumentsListFilters,
-} from "./components/DocumentsFilters";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DocumentInvoiceFormModal from "./components/DocumentInvoiceFormModal";
-import { getDocumentStatusLabel } from "@/app/lib/constants/document.constants";
+import {
+    DOCUMENT_STATUSES,
+    getDocumentStatusLabel,
+} from "@/app/lib/constants/document.constants";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'documents-grid' });
 
@@ -23,7 +27,6 @@ const DocumentsClient = () => {
     const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
     const gridRef = useRef<any>(null);
     const [refreshVersion, setRefreshVersion] = useState(0);
-    const [filters, setFilters] = useState<TDocumentsListFilters>({});
     const [documentTypes, setDocumentTypes] = useState<IFCodelistDocumentType[]>([]);
     const [formOpen, setFormOpen] = useState(false);
     const [editDocumentId, setEditDocumentId] = useState<string | null>(null);
@@ -48,39 +51,18 @@ const DocumentsClient = () => {
         };
     }, [token, currentCompany?.id]);
 
-    const typeNameByCode = useMemo(() => {
-        const map: Record<number, string> = {};
-        for (const type of documentTypes) {
-            map[type.code] = type.name;
-        }
-        return map;
-    }, [documentTypes]);
-
-    const handleFiltersChange = useCallback((patch: Partial<TDocumentsListFilters>) => {
-        setFilters((prev) => ({ ...prev, ...patch }));
-        setRefreshVersion((v) => v + 1);
-    }, []);
-
     const dataSource = useMemo(() => {
         return new CustomStore({
             key: 'id',
             load: async (loadOptions) => {
+                const fromDx = parseDevExtremeFilterToBackend(loadOptions.filter);
                 const searchParams: IBDocumentsListParams = {
                     limit: loadOptions.take || 20,
                     offset: loadOptions.skip || 0,
+                    ...fromDx,
                 };
 
                 if (currentCompany?.id) searchParams.company_id = currentCompany.id;
-                if (filters.status) searchParams.status = filters.status;
-                if (filters.unDocumentTypeCode != null) {
-                    searchParams.un_document_type_code = filters.unDocumentTypeCode;
-                }
-                if (filters.customerId) searchParams.customer_id = filters.customerId;
-                if (filters.supplierId) searchParams.supplier_id = filters.supplierId;
-                if (filters.documentNumber) searchParams.document_number = filters.documentNumber;
-                if (filters.dispatchCode) searchParams.dispatch_code = filters.dispatchCode;
-                if (filters.dateFrom) searchParams.date_from = filters.dateFrom;
-                if (filters.dateTo) searchParams.date_to = filters.dateTo;
 
                 try {
                     const response = await documentsService.getAll(
@@ -105,7 +87,7 @@ const DocumentsClient = () => {
                 }
             },
         });
-    }, [refreshVersion, token, currentCompany?.id, filters]);
+    }, [refreshVersion, token, currentCompany?.id]);
 
     const columns: IGenericDataGridColumn[] = useMemo(() => [
         {
@@ -113,22 +95,24 @@ const DocumentsClient = () => {
             caption: 'ID',
             allowEditing: false,
             visible: false,
+            allowFiltering: false,
         },
         {
             dataField: 'companyId',
             caption: 'Compañía',
             visible: false,
+            allowFiltering: false,
         },
         {
             dataField: 'unDocumentTypeCode',
             caption: 'Tipo',
             width: 180,
-            calculateDisplayValue: (row: { unDocumentTypeCode?: number }) => {
-                if (row?.unDocumentTypeCode == null) return '—';
-                const name = typeNameByCode[row.unDocumentTypeCode];
-                return name
-                    ? `${row.unDocumentTypeCode} · ${name}`
-                    : String(row.unDocumentTypeCode);
+            dataType: 'number',
+            lookup: {
+                dataSource: documentTypes,
+                valueExpr: 'code',
+                displayExpr: (t: IFCodelistDocumentType) =>
+                    t ? `${t.code} · ${t.name}` : '',
             },
         },
         {
@@ -150,28 +134,35 @@ const DocumentsClient = () => {
             format: 'yyyy-MM-dd',
             width: 130,
             alignment: 'center',
+            selectedFilterOperation: 'between',
         },
         {
             dataField: 'currencyCode',
             caption: 'Moneda',
             width: 90,
             alignment: 'center',
+            allowFiltering: false,
         },
         {
             dataField: 'customerId',
-            caption: 'ID Cliente',
-            visible: false,
+            caption: 'Cliente',
+            width: 160,
         },
         {
             dataField: 'supplierId',
-            caption: 'ID Proveedor',
-            visible: false,
+            caption: 'Proveedor',
+            width: 160,
         },
         {
             dataField: 'status',
             caption: 'Estado',
             width: 130,
             alignment: 'center',
+            lookup: {
+                dataSource: [...DOCUMENT_STATUSES],
+                valueExpr: 'id',
+                displayExpr: 'name',
+            },
             cellTemplate: (container: HTMLElement, options: { value?: string }) => {
                 const status = options.value || '';
                 const label = getDocumentStatusLabel(status);
@@ -196,6 +187,7 @@ const DocumentsClient = () => {
             format: { type: 'fixedPoint', precision: 2 },
             alignment: 'right',
             width: 140,
+            allowFiltering: false,
             cellTemplate: (container: HTMLElement, options: any) => {
                 const value = options.value || 0;
                 const formatted = new Intl.NumberFormat('es-AR', {
@@ -210,6 +202,7 @@ const DocumentsClient = () => {
             caption: 'Pagado',
             width: 100,
             alignment: 'center',
+            allowFiltering: false,
             cellRender: (cellData: any) => (
                 <div className="flex justify-center items-center h-full">
                     <CheckBox value={cellData.value} readOnly />
@@ -221,6 +214,7 @@ const DocumentsClient = () => {
             caption: 'Tiene Desc.',
             width: 100,
             alignment: 'center',
+            allowFiltering: false,
             cellRender: (cellData: any) => (
                 <div className="flex justify-center items-center h-full">
                     <CheckBox value={cellData.value} readOnly />
@@ -234,6 +228,7 @@ const DocumentsClient = () => {
             format: { type: 'fixedPoint', precision: 2 },
             alignment: 'right',
             width: 130,
+            allowFiltering: false,
             cellTemplate: (container: HTMLElement, options: any) => {
                 const value = options.value || 0;
                 const formatted = new Intl.NumberFormat('es-AR', {
@@ -243,7 +238,7 @@ const DocumentsClient = () => {
                 container.innerHTML = `<span class="font-mono text-gray-500">${escapeHtmlValue(formatted)}</span>`;
             },
         },
-    ], [typeNameByCode]);
+    ], [documentTypes]);
 
     const actions = useMemo(
         () =>
@@ -268,18 +263,21 @@ const DocumentsClient = () => {
 
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden font-sans">
-            <div className="shrink-0 rounded-dx bg-primary-900/20 p-1">
-                <DocumentsFilters filters={filters} onChange={handleFiltersChange} />
-            </div>
             <div className="flex-1 min-h-0 overflow-hidden rounded-dx bg-dx-primary/10">
                 <GenericDataGrid
                     ref={gridRef}
                     gridId="documents-grid"
                     keyExpr="id"
                     dataSource={dataSource}
-                    remoteOperations={true}
+                    remoteOperations={{
+                        filtering: true,
+                        paging: true,
+                        sorting: true,
+                        grouping: false,
+                        summary: false,
+                    }}
                     columns={columns}
-                    columnDefaults={{ allowFiltering: false, allowHeaderFiltering: false }}
+                    columnDefaults={{ allowFiltering: true, allowHeaderFiltering: false }}
                     allowColumnReordering={true}
                     allowColumnResizing={true}
                     showBorders={true}
@@ -287,7 +285,7 @@ const DocumentsClient = () => {
                     hoverStateEnabled={true}
                     paging={{ enabled: true, pageSize: 20, pageSizes: [10, 20, 50, 100] }}
                     sorting={{ mode: 'multiple' }}
-                    filterRow={false}
+                    filterRow={true}
                     headerFilter={false}
                     filterPanel={false}
                     grouping={{ autoExpandAll: false, contextMenuEnabled: true }}
@@ -299,6 +297,9 @@ const DocumentsClient = () => {
                         highlightSearchText: true,
                     }}
                     selection={{ mode: 'none' }}
+                    dataGridProps={{
+                        syncLookupFilterValues: false,
+                    }}
                     actions={actions}
                     editing={{
                         allowAdding: false,

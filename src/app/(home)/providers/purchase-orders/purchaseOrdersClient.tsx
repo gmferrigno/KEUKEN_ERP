@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { GenericDataGrid, IGenericDataGridColumn, SelectBox } from "@repo/devextreme";
+import { GenericDataGrid, IGenericDataGridColumn } from "@repo/devextreme";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
 import { canDo, PERMISSIONS_CONSTANTS } from "@repo/access";
@@ -9,8 +9,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import { ApiError } from "@repo/erp-api-client";
 import { purchaseOrdersService } from "@repo/erp-services/procurement/purchaseOrders.service";
-import { providerService } from "@repo/erp-services/location_services/provider.service";
-import { warehouseService } from "@repo/erp-services/warehouse/warehouse.service";
 import {
     asString,
     formatDate,
@@ -37,9 +35,6 @@ const PurchaseOrdersClient = () => {
     const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
     const gridRef = useRef<any>(null);
     const [refreshVersion, setRefreshVersion] = useState(0);
-    const [supplierId, setSupplierId] = useState<string | undefined>();
-    const [state, setState] = useState<string | undefined>();
-    const [warehouseId, setWarehouseId] = useState<string | undefined>();
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -72,42 +67,6 @@ const PurchaseOrdersClient = () => {
         setIsDetailOpen(true);
     }, []);
 
-    const suppliersStore = useMemo(
-        () =>
-            new CustomStore({
-                key: "id",
-                load: async (opts: any) => {
-                    if (!token || !currentCompany?.id) return { data: [], totalCount: 0 };
-                    const res = await providerService.getOptions(
-                        {
-                            q: opts.searchValue,
-                            limit: 50,
-                            offset: opts.skip || 0,
-                            companyId: currentCompany.id,
-                        },
-                        token
-                    );
-                    return { data: res.items, totalCount: res.metadata.totalItems };
-                },
-                byKey: async (key: string) => ({ id: key, label: key }),
-            }),
-        [token, currentCompany?.id]
-    );
-
-    const warehousesStore = useMemo(
-        () =>
-            new CustomStore({
-                key: "id",
-                load: async () => {
-                    if (!token || !currentCompany?.id) return [];
-                    const res = await warehouseService.getAll(token, currentCompany.id);
-                    return (res as any).items || res || [];
-                },
-                byKey: async (key: string) => ({ id: key }),
-            }),
-        [token, currentCompany?.id]
-    );
-
     const dataSource = useMemo(() => {
         return new CustomStore({
             key: "id",
@@ -116,9 +75,6 @@ const PurchaseOrdersClient = () => {
                 try {
                     const response = await purchaseOrdersService.getAll(
                         {
-                            supplierId,
-                            state,
-                            warehouseId,
                             limit: loadOptions.take || 20,
                             offset: loadOptions.skip || 0,
                         },
@@ -140,7 +96,7 @@ const PurchaseOrdersClient = () => {
                 }
             },
         });
-    }, [token, currentCompany?.id, supplierId, state, warehouseId, refreshVersion]);
+    }, [token, currentCompany?.id, refreshVersion]);
 
     const handleDelete = async (row: Record<string, unknown>) => {
         if (!token || !currentCompany?.id) return;
@@ -243,55 +199,6 @@ const PurchaseOrdersClient = () => {
 
     return (
         <div className="flex flex-col w-full h-full gap-2 overflow-hidden">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-1.5 shrink-0">
-                <SelectBox
-                    dataSource={suppliersStore}
-                    valueExpr="id"
-                    displayExpr="label"
-                    value={supplierId ?? null}
-                    onValueChanged={(e) => {
-                        if (!e.event) return;
-                        setSupplierId(e.value ? String(e.value) : undefined);
-                        setRefreshVersion((v) => v + 1);
-                    }}
-                    placeholder="Filtrar proveedor"
-                    searchEnabled
-                    showClearButton
-                    stylingMode="filled"
-                    dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
-                />
-                <SelectBox
-                    dataSource={[{ value: "", label: "Todos los estados" }, ...STATE_LOOKUP]}
-                    valueExpr="value"
-                    displayExpr="label"
-                    value={state ?? ""}
-                    onValueChanged={(e) => {
-                        if (!e.event) return;
-                        setState(e.value ? String(e.value) : undefined);
-                        setRefreshVersion((v) => v + 1);
-                    }}
-                    placeholder="Estado"
-                    searchEnabled={false}
-                    stylingMode="filled"
-                />
-                <SelectBox
-                    dataSource={warehousesStore}
-                    valueExpr="id"
-                    displayExpr="name"
-                    value={warehouseId ?? null}
-                    onValueChanged={(e) => {
-                        if (!e.event) return;
-                        setWarehouseId(e.value ? String(e.value) : undefined);
-                        setRefreshVersion((v) => v + 1);
-                    }}
-                    placeholder="Filtrar depósito"
-                    searchEnabled
-                    showClearButton
-                    stylingMode="filled"
-                    dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
-                />
-            </div>
-
             <div className="flex-1 min-h-0 rounded-dx">
                 <GenericDataGrid
                     ref={gridRef}

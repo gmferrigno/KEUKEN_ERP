@@ -1,13 +1,7 @@
-import SectionHeader from "../../components/section/sectionHeader";
-import StatesClient from "./statesClient";
+import { redirect } from "next/navigation";
 
 const StatesPage = () => {
-    return (
-        <div className="flex flex-col w-full h-full gap-y-2 overflow-hidden">
-            <SectionHeader title="Provincias" />
-            <StatesClient />
-        </div>
-    );
+    redirect("/localization/countries");
 };
 
 export default StatesPage;

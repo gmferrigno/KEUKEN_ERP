@@ -8,10 +8,10 @@ import { canDo } from "@repo/access";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { GenericDataGrid, HeaderSelectBox, IGenericDataGridColumn } from '@repo/devextreme';
+import { GenericSectionCard } from "@repo/custom-components";
+import { GenericDataGrid, IGenericDataGridColumn, SelectBox } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import CustomStore from "devextreme/data/custom_store";
-import CheckBox from "devextreme-react/check-box";
 import notify from "devextreme/ui/notify";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import { serialNumbersService } from "@repo/erp-services/serialNumbers.service";
@@ -227,63 +227,72 @@ const SerialNumbersClient = () => {
   }
 
   return (
-    <div className="flex flex-col w-full h-full rounded-dx font-sans overflow-hidden">
-      <div className="w-full h-full flex flex-col gap-y-2">
-        <div className="w-full flex flex-col items-end justify-between">
-          <div className="flex w-full items-center">
-            <div className="w-full">
-              <HeaderSelectBox
-                dataSource={items}
-                valueExpr="id"
-                displayExpr="label"
-                value={selectedItemId}
-                onValueChanged={(e) => setSelectedItemId(e.value)}
-                placeholder="Seleccione un artículo..."
-                searchEnabled={true}
-                showClearButton={true}
-                stylingMode="filled"
-              />
-            </div>
+    <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden font-sans">
+      <GenericSectionCard
+        className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
+        bodyClassName="!p-2 !border-variant/20"
+      >
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-x-2 gap-y-1.5">
+          <div className="flex flex-col gap-0.5 col-span-2 md:col-span-3 xl:col-span-4">
+            <label className="text-[11px] text-main/60 leading-tight">Artículo</label>
+            <SelectBox
+              dataSource={items}
+              valueExpr="id"
+              displayExpr="label"
+              value={selectedItemId}
+              onValueChanged={(e) => {
+                if (!e.event) return;
+                setSelectedItemId(e.value || null);
+              }}
+              placeholder="Buscar..."
+              searchEnabled
+              showClearButton
+              stylingMode="filled"
+              dropDownOptions={{
+                wrapperAttr: { class: "popup-menu-container" },
+              }}
+              width="100%"
+            />
           </div>
         </div>
+      </GenericSectionCard>
 
-        <div className="w-full flex-1 min-h-0 flex flex-col">
-          {selectedItemId ? (
-            <GenericDataGrid
-                            recoveryVisibility={recoveryVisibility}
-              ref={gridRef}
-              gridId="serial-numbers-grid"
-              keyExpr="id"
-              dataSource={dataSource}
-              remoteOperations={true}
-              columns={columns}
-              actions={actions}
-              noDataText="No se encontraron números de serie para este artículo"
-              editing={{
-                allowAdding: isRecoveryMode ? false : canModify,
-                allowUpdating: false,
-                allowDeleting: false,
-                useIcons: true,
-                onAdd: () => {
-                  setSelectedItem(null);
-                  setIsModalOpen(true);
-                },
-              }}
-              stateStoring={{
-                enabled: true,
-                type: "custom",
-                storageKey: "serial-numbers-grid",
-                customLoad,
-                customSave,
-              }}
-            />
-          ) : (
-            <GenericEmpty
-              title="Sin artículo seleccionado"
-              description="Por favor, seleccione un artículo en el desplegable superior para ver y gestionar sus números de serie."
-            />
-          )}
-        </div>
+      <div className="flex-1 min-h-0 flex flex-col">
+        {selectedItemId ? (
+          <GenericDataGrid
+            recoveryVisibility={recoveryVisibility}
+            ref={gridRef}
+            gridId="serial-numbers-grid"
+            keyExpr="id"
+            dataSource={dataSource}
+            remoteOperations={true}
+            columns={columns}
+            actions={actions}
+            noDataText="No se encontraron números de serie para este artículo"
+            editing={{
+              allowAdding: isRecoveryMode ? false : canModify,
+              allowUpdating: false,
+              allowDeleting: false,
+              useIcons: true,
+              onAdd: () => {
+                setSelectedItem(null);
+                setIsModalOpen(true);
+              },
+            }}
+            stateStoring={{
+              enabled: true,
+              type: "custom",
+              storageKey: "serial-numbers-grid",
+              customLoad,
+              customSave,
+            }}
+          />
+        ) : (
+          <GenericEmpty
+            title="Sin artículo seleccionado"
+            description="Seleccioná un artículo para ver y gestionar sus números de serie."
+          />
+        )}
       </div>
       <SerialNumberModal
         isOpen={isModalOpen}

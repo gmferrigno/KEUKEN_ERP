@@ -1,50 +1,51 @@
 'use client';
 
 import { stockService } from "@repo/erp-services/stock.service";
-import { escapeHtml, escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn  } from '@repo/devextreme';
+import { GenericSectionCard } from "@repo/custom-components";
+import { Button, escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
+import { TextBox } from "devextreme-react/text-box";
 import CustomStore from "devextreme/data/custom_store";
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-const extractSearchValue = (filter: any): string | null => {
-    if (!filter || !Array.isArray(filter)) return null;
-
-    if (filter.length === 3 && typeof filter[0] === 'string' && typeof filter[2] === 'string') {
-        const op = filter[1];
-        if (op === 'contains' || op === '=' || op === 'startswith' || op === 'searchValue') {
-            return filter[2];
-        }
-    }
-
-    for (const item of filter) {
-        if (Array.isArray(item)) {
-            const val = extractSearchValue(item);
-            if (val) return val;
-        }
-    }
-    return null;
-};
+const SKU_CHIP =
+    'px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded font-mono uppercase';
 
 const StockByLocationList = () => {
     const gridRef = useRef<any>(null);
+    const [locationQuery, setLocationQuery] = useState("");
+    const locationQueryRef = useRef("");
+    const [refreshVersion, setRefreshVersion] = useState(0);
 
     const { token, currentCompany } = useAuth();
 
     const { customLoad, customSave } = createGridStateStorage({ gridId: 'stock-by-location' });
 
+    const handleConsult = useCallback(() => {
+        locationQueryRef.current = locationQuery.trim();
+        setRefreshVersion((v) => v + 1);
+        gridRef.current?.instance?.()?.refresh?.() ?? gridRef.current?.refresh?.();
+    }, [locationQuery]);
+
     const dataSource = useMemo(() => {
         return new CustomStore({
             key: 'virtualId',
             load: async (loadOptions: any) => {
-                const locationToSearch = extractSearchValue(loadOptions.filter) || "";
+                const locationToSearch =
+                    locationQueryRef.current ||
+                    String(loadOptions.searchValue ?? "").trim();
 
-                if (!locationToSearch || locationToSearch.trim() === '') {
+                if (!locationToSearch) {
                     return { data: [], totalCount: 0 };
                 }
 
                 try {
-                    const response = await stockService.getStockByLocation(locationToSearch, token, currentCompany?.id);
+                    const response = await stockService.getStockByLocation(
+                        locationToSearch,
+                        token,
+                        currentCompany?.id
+                    );
                     const itemsWithId = response.lines.map((item: any) => ({
                         ...item,
                         locationPath: response.locationPath,
@@ -62,8 +63,7 @@ const StockByLocationList = () => {
                 }
             }
         });
-    }, [token, currentCompany?.id]);
-
+    }, [token, currentCompany?.id, refreshVersion]);
 
     const columns: IGenericDataGridColumn[] = useMemo(() => [
         {
@@ -75,7 +75,7 @@ const StockByLocationList = () => {
             allowSorting: false,
             cellTemplate: (container: HTMLElement, options: any) => {
                 const value = options.value || 'N/A';
-                container.innerHTML = `<span class="px-1.5 py-0 bg-primary-500/40 text-[11px] text-variant rounded-full font-mono uppercase tracking-tighter">${escapeHtmlValue(value)}</span>`;
+                container.innerHTML = `<span class="${SKU_CHIP}">${escapeHtmlValue(value)}</span>`;
             }
         },
         {
@@ -172,51 +172,90 @@ const StockByLocationList = () => {
     ], []);
 
     return (
-        <div className="w-full h-full relative flex flex-col min-h-0">
-            <GenericDataGrid
-                ref={gridRef}
-                dataSource={dataSource}
-                columns={columns}
-                gridId="stock-by-location"
-                remoteOperations={{
-                    filtering: true,
-                    paging: false,
-                    sorting: false
-                }}
-                className="custom-grid-styles"
-                keyExpr="virtualId"
-                allowColumnResizing={true}
-                columnResizingMode="nextColumn"
-                width="100%"
-                columnAutoWidth={false}
-                showBorders={true}
-                stateStoring={{
-                    enabled: true,
-                    customLoad: customLoad,
-                    customSave: customSave,
-                }}
-                searchPanel={{
-                    visible: true,
-                    width: 280,
-                    placeholder: "Buscar ubicación o patrón...",
-                    highlightSearchText: false
-                }}
-                filterRow={false}
-                headerFilter={false}
-                columnChooser={true}
-                paging={{
-                    enabled: true,
-                    pageSize: 20,
-                    pageSizes: [10, 20, 50, 100]
-                }}
-                showDefaultToolbarItems={true}
-                toolbarItems={[
-                    { name: 'exportButton', location: 'after' },
-                    { name: 'columnChooserButton', location: 'after' },
-                    { name: 'searchPanel', location: 'after' }
-                ]}
+        <div className="flex flex-col w-full h-full min-h-0 gap-2">
+            <GenericSectionCard
+                className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
+                bodyClassName="!p-2 !border-variant/20"
             >
-            </GenericDataGrid>
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-x-2 gap-y-1.5">
+                    <div className="flex flex-col gap-0.5 col-span-2 md:col-span-3 xl:col-span-4">
+                        <label className="text-[11px] text-main/60 leading-tight">
+                            Ubicación
+                        </label>
+                        <TextBox
+                            value={locationQuery}
+                            stylingMode="filled"
+                            placeholder="ID, ruta o patrón"
+                            onValueChanged={(e) => {
+                                if (!e.event) return;
+                                setLocationQuery(String(e.value ?? ""));
+                            }}
+                            onEnterKey={handleConsult}
+                            width="100%"
+                        />
+                    </div>
+                    <div className="flex items-end justify-end gap-1.5 col-span-2 md:col-span-1 md:col-start-4 xl:col-start-8">
+                        <Button
+                            text="Consultar"
+                            type="default"
+                            stylingMode="contained"
+                            disabled={!locationQuery.trim()}
+                            onClick={handleConsult}
+                            className="!bg-focus-300 !text-variant"
+                        />
+                    </div>
+                </div>
+            </GenericSectionCard>
+
+            <div className="flex-1 min-h-0">
+                <GenericDataGrid
+                    ref={gridRef}
+                    dataSource={dataSource}
+                    columns={columns}
+                    gridId="stock-by-location"
+                    remoteOperations={{
+                        filtering: true,
+                        paging: false,
+                        sorting: false
+                    }}
+                    className="custom-grid-styles"
+                    keyExpr="virtualId"
+                    allowColumnResizing={true}
+                    columnResizingMode="nextColumn"
+                    width="100%"
+                    columnAutoWidth={false}
+                    showBorders={true}
+                    stateStoring={{
+                        enabled: true,
+                        customLoad: customLoad,
+                        customSave: customSave,
+                    }}
+                    searchPanel={{
+                        visible: false,
+                        width: 280,
+                        placeholder: "Buscar ubicación o patrón...",
+                        highlightSearchText: false
+                    }}
+                    filterRow={false}
+                    headerFilter={false}
+                    columnChooser={true}
+                    noDataText={
+                        locationQueryRef.current
+                            ? "Sin stock en esa ubicación"
+                            : "Consultá una ubicación"
+                    }
+                    paging={{
+                        enabled: true,
+                        pageSize: 20,
+                        pageSizes: [10, 20, 50, 100]
+                    }}
+                    showDefaultToolbarItems={true}
+                    toolbarItems={[
+                        { name: 'exportButton', location: 'after' },
+                        { name: 'columnChooserButton', location: 'after' },
+                    ]}
+                />
+            </div>
         </div>
     );
 };

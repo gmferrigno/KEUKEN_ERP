@@ -227,8 +227,8 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         hideMainSubRoute: true
     },
     countries: {
-        icon: 'flag',
-        text: 'Países',
+        icon: 'globe',
+        text: 'Ubicaciones',
         position: 10
     },
     states: {

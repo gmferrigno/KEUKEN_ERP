@@ -7,6 +7,7 @@ import notify from "devextreme/ui/notify";
 import { FIELD_LIMITS } from "@/app/lib/constants/common.constants";
 import { stockService } from "@repo/erp-services/stock.service";
 import { IFArticleStock } from "@repo/api-contracts/erp";
+import { GenericSectionCard } from "@repo/custom-components";
 import { Button } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,121 +58,154 @@ const ArticleStockSearch = () => {
     }, [locationId, itemId, token, currentCompany?.id]);
 
     return (
-        <div className="w-full h-full relative flex flex-col min-h-0 gap-4 mt-2">
+        <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden">
             <LoadPanel
                 visible={isLoading}
                 showPane={false}
                 message="Consultando disponibilidad..."
             />
 
-            <div className="w-full flex-1 flex flex-col min-h-0 gap-4">
-
-                <div className="bg-primary-900/40 p-4 rounded-dx border border-main/10 w-full shadow-sm">
-                    <div className="flex flex-col md:flex-row gap-4 items-end">
-                        <div className="flex-1 flex flex-col gap-1.5 w-full">
-                            <label className="text-xs font-semibold text-main/80 ml-0.5">ID o SKU de Artículo</label>
-                            <TextBox
-                                value={itemId}
-                                valueChangeEvent="keyup"
-                                onValueChanged={(e) => setItemId(e.value || '')}
-                                placeholder="Ej. QUESO-GOUDA-001"
-                                stylingMode="filled"
-                                maxLength={FIELD_LIMITS.stringLong}
-                                className="!rounded-dx w-full"
-                                onEnterKey={handleSearch}
-                            />
-                        </div>
-                        <div className="flex-1 flex flex-col gap-1.5 w-full">
-                            <label className="text-xs font-semibold text-main/80 ml-0.5">ID o Ruta de Ubicación</label>
-                            <TextBox
-                                value={locationId}
-                                valueChangeEvent="keyup"
-                                onValueChanged={(e) => setLocationId(e.value || '')}
-                                placeholder="Ej. WH1.PASILLO_A"
-                                stylingMode="filled"
-                                maxLength={FIELD_LIMITS.stringLong}
-                                className="!rounded-dx w-full"
-                                onEnterKey={handleSearch}
-                            />
-                        </div>
+            <GenericSectionCard
+                className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
+                bodyClassName="!p-2 !border-variant/20"
+            >
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-x-2 gap-y-1.5">
+                    <div className="flex flex-col gap-0.5 col-span-2">
+                        <label className="text-[11px] text-main/60 leading-tight">
+                            Artículo
+                        </label>
+                        <TextBox
+                            value={itemId}
+                            valueChangeEvent="keyup"
+                            onValueChanged={(e) => {
+                                if (!e.event) return;
+                                setItemId(e.value || "");
+                            }}
+                            placeholder="ID o SKU"
+                            stylingMode="filled"
+                            maxLength={FIELD_LIMITS.stringLong}
+                            onEnterKey={handleSearch}
+                            width="100%"
+                        />
+                    </div>
+                    <div className="flex flex-col gap-0.5 col-span-2">
+                        <label className="text-[11px] text-main/60 leading-tight">
+                            Ubicación
+                        </label>
+                        <TextBox
+                            value={locationId}
+                            valueChangeEvent="keyup"
+                            onValueChanged={(e) => {
+                                if (!e.event) return;
+                                setLocationId(e.value || "");
+                            }}
+                            placeholder="ID o ruta"
+                            stylingMode="filled"
+                            maxLength={FIELD_LIMITS.stringLong}
+                            onEnterKey={handleSearch}
+                            width="100%"
+                        />
+                    </div>
+                    <div className="flex items-end justify-end gap-1.5 col-span-2 md:col-span-1 md:col-start-4 xl:col-start-8">
                         <Button
-                            text="Consultar Disponibilidad"
-                            icon="search"
+                            text={isLoading ? "…" : "Consultar"}
                             type="default"
                             stylingMode="contained"
                             onClick={handleSearch}
                             disabled={!locationId || !itemId || isLoading}
-                            className="!bg-focus-300 !text-variant shadow-md shadow-black/10"
+                            className="!bg-focus-300 !text-variant"
                         />
                     </div>
                 </div>
+            </GenericSectionCard>
 
-                <div className="w-full flex-1 min-h-0 flex flex-col custom-scrollbar">
-                    {stockDetail ? (
-                        <div className="w-full animate-in slide-in-from-top-4 duration-300">
-                            <div className="relative overflow-hidden bg-primary-900/40 rounded-dx border border-main/10 shadow-sm flex flex-col md:flex-row w-full">
-                                <div className="flex-1 p-5 md:p-6 flex flex-col gap-4">
-                                    <div className="flex justify-between items-center">
-                                        <div className="flex items-center gap-3">
-                                            <h2 className="text-lg font-bold text-main">{stockDetail.itemName}</h2>
-                                            <div className="px-2.5 py-0.5 bg-focus-500/20 text-focus-300 border border-focus-500/30 rounded-full hidden sm:flex items-center gap-1.5 text-xs">
-                                                <span className="uppercase font-bold text-[10px]">SKU:</span>
-                                                <span className="font-semibold">{stockDetail.itemSku}</span>
-                                            </div>
-                                        </div>
-                                        <Button
-                                            icon="refresh"
-                                            type="default"
-                                            stylingMode="text"
-                                            onClick={handleSearch}
-                                            disabled={isLoading}
-                                            hint="Actualizar"
-                                            className="!min-w-0 !rounded-full text-main hover:!text-focus-300"
-                                        />
-                                    </div>
-
-                                    <div className="h-px w-full bg-main/10" />
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div className="flex flex-col gap-0.5">
-                                            <span className="text-main/40 text-[10px] font-bold uppercase tracking-wider">Producto</span>
-                                            <span className="text-sm font-semibold text-main">{stockDetail.productName}</span>
-                                        </div>
-                                        <div className="flex flex-col gap-0.5">
-                                            <span className="text-main/40 text-[10px] font-bold uppercase tracking-wider">Ubicación</span>
-                                            <span className="text-sm font-semibold bg-main/5 px-2.5 py-1 rounded-dx border border-main/10 w-fit text-main">{stockDetail.locationName}</span>
-                                        </div>
-                                    </div>
+            <div className="flex-1 min-h-0 flex flex-col overflow-auto">
+                {stockDetail ? (
+                    <div className="flex flex-col gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 shrink-0">
+                            <div className="rounded-dx border border-variant/15 bg-primary-0/60 px-2 py-1.5">
+                                <div className="text-[10px] uppercase tracking-wide text-main/45 leading-none mb-0.5">
+                                    Disponible
                                 </div>
-
-                                <div className="w-full md:w-64 p-6 flex flex-col items-center justify-center border-t md:border-t-0 md:border-l border-main/10 relative bg-main/5">
-                                    <span className="text-main/40 text-[10px] font-bold uppercase tracking-wider mb-2">Stock Disponible</span>
-                                    <div className="flex flex-col items-center">
-                                        <span className="text-5xl font-black text-focus-300">
-                                            {stockDetail.available}
-                                        </span>
-                                        <span className="text-main/60 text-xs uppercase font-bold mt-1">
-                                            {stockDetail.uomName}
-                                        </span>
-                                    </div>
+                                <div className="text-sm font-medium text-main/90 tabular-nums leading-tight">
+                                    {stockDetail.available}
                                 </div>
                             </div>
+                            <div className="rounded-dx border border-variant/15 bg-primary-0/60 px-2 py-1.5">
+                                <div className="text-[10px] uppercase tracking-wide text-main/45 leading-none mb-0.5">
+                                    U.M.
+                                </div>
+                                <div className="text-sm font-medium text-main/90 leading-tight">
+                                    {stockDetail.uomName || "—"}
+                                </div>
+                            </div>
+                            <div className="rounded-dx border border-variant/15 bg-primary-0/60 px-2 py-1.5">
+                                <div className="text-[10px] uppercase tracking-wide text-main/45 leading-none mb-0.5">
+                                    SKU
+                                </div>
+                                <div className="text-sm font-medium text-main/90 font-mono leading-tight">
+                                    {stockDetail.itemSku || "—"}
+                                </div>
+                            </div>
+                            <div className="rounded-dx border border-variant/15 bg-primary-0/60 px-2 py-1.5 flex items-center justify-between gap-1">
+                                <div className="min-w-0">
+                                    <div className="text-[10px] uppercase tracking-wide text-main/45 leading-none mb-0.5">
+                                        Ítem
+                                    </div>
+                                    <div className="text-sm font-medium text-main/90 leading-tight truncate">
+                                        {stockDetail.itemName || "—"}
+                                    </div>
+                                </div>
+                                <Button
+                                    icon="refresh"
+                                    type="default"
+                                    stylingMode="text"
+                                    onClick={handleSearch}
+                                    disabled={isLoading}
+                                    hint="Actualizar"
+                                    className="!min-w-0 shrink-0 text-main hover:!text-focus-300"
+                                />
+                            </div>
                         </div>
-                    ) : hasSearched && !isLoading ? (
-                        <GenericEmpty
-                            icon="dx-icon-taskrejected"
-                            title="Sin Stock Registrado"
-                            description="No hay existencia de este artículo en el nodo consultado."
-                            className="h-full"
-                        />
-                    ) : !isLoading ? (
-                        <GenericEmpty
-                            title="Esperando consulta..."
-                            description="Ingresa un artículo y ubicación para conocer la disponibilidad."
-                            className="h-full"
-                        />
-                    ) : null}
-                </div>
+
+                        <GenericSectionCard
+                            className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
+                            bodyClassName="!p-2 !border-variant/20"
+                        >
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                                <div className="flex flex-col gap-0.5">
+                                    <span className="text-[10px] uppercase tracking-wide text-main/45 leading-none">
+                                        Producto
+                                    </span>
+                                    <span className="text-sm text-main/90 leading-tight">
+                                        {stockDetail.productName || "—"}
+                                    </span>
+                                </div>
+                                <div className="flex flex-col gap-0.5">
+                                    <span className="text-[10px] uppercase tracking-wide text-main/45 leading-none">
+                                        Ubicación
+                                    </span>
+                                    <span className="text-sm text-main/90 leading-tight">
+                                        {stockDetail.locationName || "—"}
+                                    </span>
+                                </div>
+                            </div>
+                        </GenericSectionCard>
+                    </div>
+                ) : hasSearched && !isLoading ? (
+                    <GenericEmpty
+                        icon="dx-icon-taskrejected"
+                        title="Sin Stock Registrado"
+                        description="No hay existencia de este artículo en el nodo consultado."
+                        className="h-full"
+                    />
+                ) : !isLoading ? (
+                    <GenericEmpty
+                        title="Esperando consulta..."
+                        description="Ingresá un artículo y ubicación para conocer la disponibilidad."
+                        className="h-full"
+                    />
+                ) : null}
             </div>
         </div>
     );

@@ -2,15 +2,17 @@
 
 import { stockService } from "@repo/erp-services/stock.service";
 import { IFStockByLotsParams } from "@repo/api-contracts/erp";
-import { escapeHtml, escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn  } from '@repo/devextreme';
+import { GenericSectionCard } from "@repo/custom-components";
+import { escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import { formatQualityState } from "@/lib/utils/formatter.helper";
-import { Template } from "devextreme-react/core/template";
 import { DateBox } from "devextreme-react/date-box";
 import CustomStore from "devextreme/data/custom_store";
 import { useMemo, useRef, useState } from "react";
 
+const SKU_CHIP =
+    'px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded font-mono uppercase';
 
 const StockByLotsList = () => {
     const gridRef = useRef<any>(null);
@@ -22,10 +24,11 @@ const StockByLotsList = () => {
     const { token, currentCompany } = useAuth();
 
     const handleDateChange = (e: any) => {
-        const newValue = e.value;
+        if (!e.event) return;
+        const newValue = e.value ? (e.value as Date) : null;
         setExpiringBefore(newValue);
         expiringBeforeRef.current = newValue;
-        gridRef.current?.instance().refresh();
+        gridRef.current?.instance?.()?.refresh?.() ?? gridRef.current?.refresh?.();
     };
 
     const dataSource = useMemo(() => {
@@ -66,7 +69,7 @@ const StockByLotsList = () => {
             alignment: "left",
             allowSorting: false,
             cellTemplate: (container: HTMLElement, options: any) => {
-                container.innerHTML = `<span class="px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded-full font-mono uppercase tracking-tighter">${escapeHtmlValue(options.value)}</span>`;
+                container.innerHTML = `<span class="${SKU_CHIP}">${escapeHtmlValue(options.value)}</span>`;
             }
         },
         {
@@ -184,79 +187,81 @@ const StockByLotsList = () => {
     ], []);
 
     return (
-        <div className="w-full h-full relative flex flex-col min-h-0">
-            <GenericDataGrid
-                ref={gridRef}
-
-                dataSource={dataSource}
-                columns={columns}
-                gridId="stock-batch"
-                remoteOperations={{
-                    filtering: true,
-                    paging: true,
-                    sorting: false,
-                    grouping: true
-                }}
-                className="custom-grid-styles"
-                keyExpr="virtualId"
-                allowColumnResizing={true}
-                columnResizingMode="nextColumn"
-                width="100%"
-                columnAutoWidth={false}
-                showBorders={true}
-                stateStoring={{
-                    enabled: true,
-                    customLoad: customLoad,
-                    customSave: customSave,
-                }}
-                searchPanel={{
-                    visible: false,
-                    width: 240,
-                    placeholder: "Buscar stock...",
-                    highlightSearchText: true
-                }}
-                filterRow={true}
-                headerFilter={false}
-                columnChooser={true}
-                groupPanel={true}
-                grouping={{
-                    autoExpandAll: false
-                }}
-                paging={{
-                    enabled: true,
-                    pageSize: 20,
-                    pageSizes: [10, 20, 50, 100]
-                }}
-                showDefaultToolbarItems={true}
-                toolbarItems={[
-                    { name: 'exportButton', location: 'after' },
-                    { name: 'columnChooserButton', location: 'after' },
-                    { name: 'searchPanel', location: 'after' },
-                    {
-                        location: 'after',
-                        template: 'dateFilterTemplate'
-                    },
-                ]}
+        <div className="flex flex-col w-full h-full min-h-0 gap-2">
+            <GenericSectionCard
+                className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
+                bodyClassName="!p-2 !border-variant/20"
             >
-                <Template name="dateFilterTemplate" render={() => (
-                    <div className="flex items-center">
-                        <div className="flex flex-col rounded-dx ml-[15px]">
-                            <DateBox
-                                type="date"
-                                displayFormat="dd/MM/yyyy"
-                                useMaskBehavior={true}
-                                placeholder="Stock expirando antes de"
-                                width={280}
-                                stylingMode="filled"
-                                value={expiringBefore}
-                                onValueChanged={handleDateChange}
-                                showClearButton={true}
-                                className="custom-datebox-toolbar"
-                            />
-                        </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-x-2 gap-y-1.5">
+                    <div className="flex flex-col gap-0.5 col-span-2">
+                        <label className="text-[11px] text-main/60 leading-tight">
+                            Expirando antes de
+                        </label>
+                        <DateBox
+                            type="date"
+                            displayFormat="dd/MM/yyyy"
+                            useMaskBehavior
+                            placeholder="Sin filtro"
+                            stylingMode="filled"
+                            value={expiringBefore ?? undefined}
+                            onValueChanged={handleDateChange}
+                            showClearButton
+                            width="100%"
+                        />
                     </div>
-                )} />
-            </GenericDataGrid>
+                </div>
+            </GenericSectionCard>
+
+            <div className="flex-1 min-h-0">
+                <GenericDataGrid
+                    ref={gridRef}
+                    dataSource={dataSource}
+                    columns={columns}
+                    gridId="stock-batch"
+                    remoteOperations={{
+                        filtering: true,
+                        paging: true,
+                        sorting: false,
+                        grouping: true
+                    }}
+                    className="custom-grid-styles"
+                    keyExpr="virtualId"
+                    allowColumnResizing={true}
+                    columnResizingMode="nextColumn"
+                    width="100%"
+                    columnAutoWidth={false}
+                    showBorders={true}
+                    stateStoring={{
+                        enabled: true,
+                        customLoad: customLoad,
+                        customSave: customSave,
+                    }}
+                    searchPanel={{
+                        visible: false,
+                        width: 240,
+                        placeholder: "Buscar stock...",
+                        highlightSearchText: true
+                    }}
+                    filterRow={true}
+                    headerFilter={false}
+                    columnChooser={true}
+                    groupPanel={true}
+                    grouping={{
+                        autoExpandAll: false
+                    }}
+                    paging={{
+                        enabled: true,
+                        pageSize: 20,
+                        pageSizes: [10, 20, 50, 100]
+                    }}
+                    showDefaultToolbarItems={true}
+                    toolbarItems={[
+                        { name: 'exportButton', location: 'after' },
+                        { name: 'columnChooserButton', location: 'after' },
+                        { name: 'searchPanel', location: 'after' },
+                    ]}
+                />
+            </div>
         </div>
     );
 };
