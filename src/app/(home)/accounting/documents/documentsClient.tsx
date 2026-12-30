@@ -26,7 +26,6 @@ const DocumentsClient = () => {
     const [filters, setFilters] = useState<TDocumentsListFilters>({});
     const [documentTypes, setDocumentTypes] = useState<IFCodelistDocumentType[]>([]);
     const [formOpen, setFormOpen] = useState(false);
-    const [formMode, setFormMode] = useState<"create" | "edit">("create");
     const [editDocumentId, setEditDocumentId] = useState<string | null>(null);
 
     const canWrite =
@@ -258,7 +257,6 @@ const DocumentsClient = () => {
                               return status === "draft" || status === "rejected";
                           },
                           onClick: (row: { id: string }) => {
-                              setFormMode("edit");
                               setEditDocumentId(row.id);
                               setFormOpen(true);
                           },
@@ -267,12 +265,6 @@ const DocumentsClient = () => {
                 : undefined,
         [canWrite]
     );
-
-    const openCreateForm = useCallback(() => {
-        setFormMode("create");
-        setEditDocumentId(null);
-        setFormOpen(true);
-    }, []);
 
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden font-sans">
@@ -309,12 +301,11 @@ const DocumentsClient = () => {
                     selection={{ mode: 'none' }}
                     actions={actions}
                     editing={{
-                        allowAdding: canWrite,
+                        allowAdding: false,
                         allowUpdating: false,
                         allowDeleting: false,
                         allowDetail: true,
                         useIcons: true,
-                        onAdd: openCreateForm,
                         onViewDetails: (data: { id: string }) => {
                             window.open(`/accounting/documentDetail?id=${data.id}`, '_blank');
                         },
@@ -339,10 +330,10 @@ const DocumentsClient = () => {
                 />
             </div>
 
-            {formOpen && (
+            {formOpen && editDocumentId && (
                 <DocumentInvoiceFormModal
                     isOpen={formOpen}
-                    mode={formMode}
+                    mode="edit"
                     documentId={editDocumentId}
                     onClose={() => {
                         setFormOpen(false);

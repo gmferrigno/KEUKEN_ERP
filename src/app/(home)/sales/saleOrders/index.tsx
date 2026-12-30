@@ -1,5 +1,6 @@
 'use client';
 
+import { canDo } from "@repo/access";
 import { saleOrdersService } from "@repo/erp-services/priceLists/saleOrders.service";
 import { GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,18 +10,39 @@ import notify from "devextreme/ui/notify";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { IFSaleOrdersListFilters } from "@repo/api-contracts/erp";
 import { SALE_ORDER_STATES } from "@/app/lib/constants/saleOrder.constants";
+import DocumentInvoiceFormModal from "@/app/(home)/accounting/documents/components/DocumentInvoiceFormModal";
 import SaleOrdersFilters from "./components/SaleOrdersFilters";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'saleorders-grid' });
 
+const canCreateInvoiceFromOrder = (row: { state?: string; invoiceStatus?: string | null }) => {
+    if (row.state !== "sale") return false;
+    const invoiceStatus = (row.invoiceStatus || "").toLowerCase();
+    return invoiceStatus !== "invoiced";
+};
+
 const SaleOrdersClient = () => {
-    const { token, loading, currentCompany } = useAuth();
+    const { token, loading, currentCompany, permissions, isSuperAdmin } = useAuth();
     const gridRef = useRef<any>(null);
     const [filters, setFilters] = useState<IFSaleOrdersListFilters>({});
+    const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+    const [invoiceSaleOrderId, setInvoiceSaleOrderId] = useState<string | null>(null);
+
+    const canWriteInvoice =
+        isSuperAdmin ||
+        (permissions ? canDo("modify", ["issuanceConfig"], permissions) : false);
 
     const handleFiltersChange = useCallback((patch: Partial<IFSaleOrdersListFilters>) => {
         gridRef.current?.instance?.()?.pageIndex(0);
         setFilters((prev) => ({ ...prev, ...patch }));
+    }, []);
+
+    const refreshGrid = useCallback(() => {
+        if (gridRef.current?.instance?.refresh) {
+            gridRef.current.instance.refresh();
+        } else if (gridRef.current?.refresh) {
+            gridRef.current.refresh();
+        }
     }, []);
 
     const dataSource = useMemo(() => {
@@ -82,6 +104,25 @@ const SaleOrdersClient = () => {
         { dataField: 'userName', caption: 'Usuario', allowEditing: false },
     ], []);
 
+    const actions = useMemo(
+        () =>
+            canWriteInvoice
+                ? [
+                      {
+                          icon: "money",
+                          hint: "Crear factura",
+                          visible: (row: { state?: string; invoiceStatus?: string | null }) =>
+                              canCreateInvoiceFromOrder(row),
+                          onClick: (row: { id: string }) => {
+                              setInvoiceSaleOrderId(row.id);
+                              setInvoiceModalOpen(true);
+                          },
+                      },
+                  ]
+                : undefined,
+        [canWriteInvoice]
+    );
+
     const editing = useMemo(() => ({
         allowAdding: false,
         allowUpdating: false,
@@ -111,6 +152,7 @@ const SaleOrdersClient = () => {
                 searchPanel={{ visible: false }}
                 sorting={{ mode: 'none' }}
                 columns={columns}
+                actions={actions}
                 editing={editing}
                 stateStoring={{
                     enabled: true,
@@ -120,6 +162,26 @@ const SaleOrdersClient = () => {
                     customSave,
                 }}
             />
+
+            {invoiceModalOpen && invoiceSaleOrderId && (
+                <DocumentInvoiceFormModal
+                    isOpen={invoiceModalOpen}
+                    mode="create"
+                    saleOrderId={invoiceSaleOrderId}
+                    onClose={() => {
+                        setInvoiceModalOpen(false);
+                        setInvoiceSaleOrderId(null);
+                    }}
+                    onSuccess={(id) => {
+                        setInvoiceModalOpen(false);
+                        setInvoiceSaleOrderId(null);
+                        refreshGrid();
+                        if (id) {
+                            window.open(`/accounting/documentDetail?id=${id}`, "_blank");
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 };

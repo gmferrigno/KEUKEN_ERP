@@ -1,5 +1,5 @@
 import SectionHeader from "../components/section/sectionHeader";
-import { ProvidersClient } from "@repo/domain-ui/providers";
+import ProvidersClient from "./providersClient";
 
 const ProvidersPage = () => {
     return (

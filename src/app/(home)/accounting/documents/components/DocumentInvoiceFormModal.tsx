@@ -10,8 +10,6 @@ import notify from "devextreme/ui/notify";
 import {
     GenericCardSkeleton,
     GenericSectionCard,
-    GenericTabs,
-    type ITabItem,
 } from "@repo/custom-components";
 import { Button, SelectBox } from "@repo/devextreme";
 import {
@@ -20,7 +18,6 @@ import {
     IFDocumentLineWrite,
     IFDocumentWrite,
     IFOptionItem,
-    IFSaleOrder,
     IFSaleOrderDetail,
     IFSaleOrderLine,
 } from "@repo/api-contracts/erp";
@@ -37,7 +34,6 @@ import {
     pickField,
 } from "../../documentDetail/lib/recordFields";
 
-type TOrigin = "sale_order" | "remito";
 type TMode = "create" | "edit";
 
 interface LineDraft {
@@ -57,6 +53,8 @@ interface LineDraft {
 interface DocumentInvoiceFormModalProps {
     isOpen: boolean;
     mode: TMode;
+    /** Create: pedido desde el cual nace la factura. */
+    saleOrderId?: string | null;
     /** Solo en edit: id del borrador. */
     documentId?: string | null;
     onClose: () => void;
@@ -64,7 +62,6 @@ interface DocumentInvoiceFormModalProps {
 }
 
 const INVOICE_TYPE_CODE = 380;
-const REMITO_TYPE_CODE = 270;
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -86,43 +83,6 @@ function mapSaleOrderLines(
             itemId: line.itemId,
             saleOrderLineId: line.id,
             sourceDocumentLineId: null,
-            selected: qty > 0,
-        };
-    });
-}
-
-function mapRemitoLines(
-    lines: Record<string, unknown>[],
-    defaultUnit: string
-): LineDraft[] {
-    return lines.map((line, index) => {
-        const qty = asNumber(pickField(line, "quantity", "qty")) ?? 0;
-        const price =
-            asNumber(pickField(line, "unit_price", "unitPrice", "list_price")) ?? 0;
-        const lineId = asString(pickField(line, "id"), `line-${index}`);
-        return {
-            key: lineId,
-            lineNumber:
-                asNumber(pickField(line, "line_number", "lineNumber")) ?? index + 1,
-            description: asString(
-                pickField(line, "description", "item_name", "itemName"),
-                lineId
-            ),
-            quantity: qty,
-            unitCode: asString(
-                pickField(line, "unit_code", "unitCode"),
-                defaultUnit
-            ),
-            unitPrice: price,
-            lineExtensionAmount:
-                asNumber(
-                    pickField(line, "line_extension_amount", "lineExtensionAmount")
-                ) ?? qty * price,
-            itemId: asString(pickField(line, "item_id", "itemId"), "") || null,
-            saleOrderLineId:
-                asString(pickField(line, "sale_order_line_id", "saleOrderLineId"), "") ||
-                null,
-            sourceDocumentLineId: lineId,
             selected: qty > 0,
         };
     });
@@ -165,32 +125,24 @@ function mapFullToLineDrafts(
     });
 }
 
-/** Alta de factura 380 desde pedido/remito, o edición de borrador. */
 export default function DocumentInvoiceFormModal({
     isOpen,
     mode,
+    saleOrderId = null,
     documentId,
     onClose,
     onSuccess,
 }: DocumentInvoiceFormModalProps) {
     const { token, currentCompany } = useAuth();
-    const [step, setStep] = useState<1 | 2>(1);
-    const [origin, setOrigin] = useState<TOrigin>("sale_order");
     const [saving, setSaving] = useState(false);
     const [loadingSource, setLoadingSource] = useState(false);
     const [catalogsReady, setCatalogsReady] = useState(false);
 
-    const [saleOrders, setSaleOrders] = useState<IFSaleOrder[]>([]);
-    const [remitos, setRemitos] = useState<
-        Array<{ id: string; label: string; customerId?: string | null }>
-    >([]);
     const [unitCodes, setUnitCodes] = useState<IFCodelistEntry[]>([]);
     const [idTypes, setIdTypes] = useState<IFCodelistEntry[]>([]);
     const [suppliers, setSuppliers] = useState<IFOptionItem[]>([]);
     const [paymentTerms, setPaymentTerms] = useState<IFOptionItem[]>([]);
 
-    const [saleOrderId, setSaleOrderId] = useState<string | null>(null);
-    const [remitoId, setRemitoId] = useState<string | null>(null);
     const [saleOrderDetail, setSaleOrderDetail] = useState<IFSaleOrderDetail | null>(
         null
     );
@@ -212,10 +164,6 @@ export default function DocumentInvoiceFormModal({
     const defaultUnit = unitCodes[0]?.code || "C62";
 
     const resetCreate = useCallback(() => {
-        setStep(1);
-        setOrigin("sale_order");
-        setSaleOrderId(null);
-        setRemitoId(null);
         setSaleOrderDetail(null);
         setDocumentNumber(`FAC-${Date.now().toString().slice(-8)}`);
         setIssueDate(todayIso());
@@ -246,35 +194,13 @@ export default function DocumentInvoiceFormModal({
                 { companyId: currentCompany.id, limit: 100 },
                 token
             ),
-            saleOrdersService.getAll(token, 200, 0, {
-                companyId: currentCompany.id,
-                state: "sale",
-            }),
-            documentsService.getAll(
-                {
-                    company_id: currentCompany.id,
-                    un_document_type_code: REMITO_TYPE_CODE,
-                    limit: 100,
-                    offset: 0,
-                },
-                token,
-                currentCompany.id
-            ),
         ])
-            .then(([units, ids, suppliersRes, termsRes, ordersRes, remitosRes]) => {
+            .then(([units, ids, suppliersRes, termsRes]) => {
                 if (cancelled) return;
                 setUnitCodes(Array.isArray(units) ? units : []);
                 setIdTypes(Array.isArray(ids) ? ids : []);
                 setSuppliers(suppliersRes.items || []);
                 setPaymentTerms(termsRes.items || []);
-                setSaleOrders(ordersRes.items || []);
-                setRemitos(
-                    (remitosRes.items || []).map((doc) => ({
-                        id: doc.id,
-                        label: `${doc.documentNumber || doc.id} · ${doc.status}`,
-                        customerId: doc.customerId,
-                    }))
-                );
             })
             .catch((error) => {
                 if (cancelled) return;
@@ -294,16 +220,15 @@ export default function DocumentInvoiceFormModal({
     }, [isOpen, token, currentCompany?.id]);
 
     useEffect(() => {
-        if (!isOpen) return;
-        if (mode === "create") {
-            resetCreate();
-            return;
-        }
-        if (!documentId || !token) return;
+        if (!isOpen || mode !== "create") return;
+        resetCreate();
+    }, [isOpen, mode, saleOrderId, resetCreate]);
+
+    useEffect(() => {
+        if (!isOpen || mode !== "edit" || !documentId || !token) return;
 
         let cancelled = false;
         setLoadingSource(true);
-        setStep(2);
         documentsService
             .getFullById(documentId, token, currentCompany?.id)
             .then((full) => {
@@ -380,70 +305,58 @@ export default function DocumentInvoiceFormModal({
         return () => {
             cancelled = true;
         };
-    }, [isOpen, mode, documentId, token, currentCompany?.id, resetCreate, defaultUnit, onClose]);
+    }, [isOpen, mode, documentId, token, currentCompany?.id, defaultUnit, onClose]);
 
-    const loadSaleOrder = async (orderId: string) => {
-        if (!token) return;
-        setLoadingSource(true);
-        try {
-            const detail = await saleOrdersService.getFullById(
-                orderId,
-                token,
-                currentCompany?.id
-            );
-            setSaleOrderDetail(detail);
-            setCustomerId(detail.customerId);
-            setCustomerAddressId(detail.customerAddressId || null);
-            setCurrencyCode(detail.currencyIsoCode || "ARS");
-            setFulfillmentMode("direct_invoice");
-            setLines(mapSaleOrderLines(detail.lines || [], defaultUnit));
-            setStep(2);
-        } catch (error) {
-            notify(
-                parseDocumentError(error, "No se pudo cargar el pedido").message,
-                "error",
-                4000
-            );
-        } finally {
-            setLoadingSource(false);
-        }
-    };
+    /** Create: hidrata líneas/cliente desde el pedido que disparó la acción. */
+    useEffect(() => {
+        if (!isOpen || mode !== "create" || !token || !catalogsReady) return;
 
-    const loadRemito = async (id: string) => {
-        if (!token) return;
-        setLoadingSource(true);
-        try {
-            const full = await documentsService.getFullById(
-                id,
-                token,
-                currentCompany?.id
-            );
-            const header = full.header;
-            setCustomerId(
-                asString(pickField(header, "customer_id", "customerId"), "") || null
-            );
-            setCustomerAddressId(
-                asString(
-                    pickField(header, "customer_address_id", "customerAddressId"),
-                    ""
-                ) || null
-            );
-            setCurrencyCode(
-                asString(pickField(header, "currency_code", "currencyCode"), "ARS")
-            );
-            setFulfillmentMode("from_remito");
-            setLines(mapRemitoLines(full.lines || [], defaultUnit));
-            setStep(2);
-        } catch (error) {
-            notify(
-                parseDocumentError(error, "No se pudo cargar el remito").message,
-                "error",
-                4000
-            );
-        } finally {
-            setLoadingSource(false);
+        if (!saleOrderId) {
+            notify("Falta el pedido de origen para crear la factura", "error", 3500);
+            onClose();
+            return;
         }
-    };
+
+        let cancelled = false;
+        setLoadingSource(true);
+
+        saleOrdersService
+            .getFullById(saleOrderId, token, currentCompany?.id)
+            .then((detail) => {
+                if (cancelled) return;
+                setSaleOrderDetail(detail);
+                setCustomerId(detail.customerId);
+                setCustomerAddressId(detail.customerAddressId || null);
+                setCurrencyCode(detail.currencyIsoCode || "ARS");
+                setFulfillmentMode("direct_invoice");
+                setLines(mapSaleOrderLines(detail.lines || [], defaultUnit));
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                notify(
+                    parseDocumentError(error, "No se pudo cargar el pedido").message,
+                    "error",
+                    4000
+                );
+                onClose();
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingSource(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        isOpen,
+        mode,
+        saleOrderId,
+        token,
+        currentCompany?.id,
+        catalogsReady,
+        defaultUnit,
+        onClose,
+    ]);
 
     const selectedLines = useMemo(
         () => lines.filter((line) => line.selected && line.quantity > 0),
@@ -604,81 +517,11 @@ export default function DocumentInvoiceFormModal({
     };
 
     const title =
-        mode === "edit" ? "Editar borrador de factura" : "Nueva factura";
-
-    const originTabs: ITabItem[] = useMemo(
-        () => [
-            {
-                id: "sale_order",
-                label: "Desde pedido",
-                content: (
-                    <div className="p-2.5">
-                        <SelectBox
-                            dataSource={saleOrders}
-                            valueExpr="id"
-                            displayExpr={(item: IFSaleOrder) =>
-                                item
-                                    ? `${item.name} · ${item.customerName || ""}`
-                                    : ""
-                            }
-                            value={saleOrderId}
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setSaleOrderId(e.value || null);
-                            }}
-                            placeholder={
-                                catalogsReady
-                                    ? "Pedido..."
-                                    : "Cargando opciones..."
-                            }
-                            noDataText={
-                                catalogsReady
-                                    ? "No hay pedidos disponibles"
-                                    : "Cargando opciones..."
-                            }
-                            searchEnabled
-                            disabled={!catalogsReady}
-                            stylingMode="filled"
-                            width="100%"
-                        />
-                    </div>
-                ),
-            },
-            {
-                id: "remito",
-                label: "Desde remito",
-                content: (
-                    <div className="p-2.5">
-                        <SelectBox
-                            dataSource={remitos}
-                            valueExpr="id"
-                            displayExpr="label"
-                            value={remitoId}
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setRemitoId(e.value || null);
-                            }}
-                            placeholder={
-                                catalogsReady
-                                    ? "Remito..."
-                                    : "Cargando opciones..."
-                            }
-                            noDataText={
-                                catalogsReady
-                                    ? "No hay remitos disponibles"
-                                    : "Cargando opciones..."
-                            }
-                            searchEnabled
-                            disabled={!catalogsReady}
-                            stylingMode="filled"
-                            width="100%"
-                        />
-                    </div>
-                ),
-            },
-        ],
-        [saleOrders, remitos, saleOrderId, remitoId, catalogsReady]
-    );
+        mode === "edit"
+            ? "Editar borrador de factura"
+            : saleOrderDetail
+              ? `Factura · ${saleOrderDetail.name}`
+              : "Nueva factura";
 
     return (
         <Popup
@@ -692,47 +535,7 @@ export default function DocumentInvoiceFormModal({
             maxHeight="80vh"
         >
             <div className="flex flex-col gap-3 p-1 max-h-[calc(80vh-3.5rem)] overflow-y-auto custom-scrollbar min-h-0">
-                {mode === "create" && step === 1 && (
-                    <div className="flex flex-col gap-3">
-                        <p className="text-sm text-main/70">
-                            Elegí el origen: un pedido confirmado o un remito emitido.
-                        </p>
-                        <GenericTabs
-                            variant="folder"
-                            activeTabId={origin}
-                            onTabChange={(tabId) => setOrigin(tabId as TOrigin)}
-                            keepMounted
-                            tabs={originTabs}
-                            containerClassName="flex flex-col w-full min-h-0"
-                            headerClassName="flex items-stretch gap-0 w-full shrink-0 relative z-[1] bg-primary-500/20 border border-main/20 border-b-0 rounded-t-dx"
-                            contentClassName="min-h-0 overflow-hidden flex flex-col relative bg-primary-500 border border-main/20 rounded-b-dx"
-                        />
-
-                        <div className="flex justify-end gap-2 pt-2">
-                            <Button text="Cancelar" stylingMode="outlined" onClick={onClose} />
-                            <Button
-                                text={loadingSource ? "Cargando..." : "Continuar"}
-                                type="default"
-                                stylingMode="contained"
-                                disabled={
-                                    loadingSource ||
-                                    (origin === "sale_order" ? !saleOrderId : !remitoId)
-                                }
-                                className="!bg-focus-300 !text-variant"
-                                onClick={() => {
-                                    if (origin === "sale_order" && saleOrderId) {
-                                        void loadSaleOrder(saleOrderId);
-                                    } else if (origin === "remito" && remitoId) {
-                                        void loadRemito(remitoId);
-                                    }
-                                }}
-                            />
-                        </div>
-                    </div>
-                )}
-
-                {(mode === "edit" || step === 2) && (
-                    <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
+                <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
                         {!catalogsReady || loadingSource ? (
                             <>
                                 <GenericCardSkeleton
@@ -832,7 +635,7 @@ export default function DocumentInvoiceFormModal({
                                         showClearButton
                                         width="100%"
                                     />
-                                    {mode === "create" && origin === "sale_order" && (
+                                    {mode === "create" && (
                                         <SelectBox
                                             dataSource={[
                                                 {
@@ -846,7 +649,11 @@ export default function DocumentInvoiceFormModal({
                                             ]}
                                             valueExpr="id"
                                             displayExpr="name"
-                                            value={fulfillmentMode}
+                                            value={
+                                                fulfillmentMode === "prepaid"
+                                                    ? "prepaid"
+                                                    : "direct_invoice"
+                                            }
                                             onValueChanged={(e) => {
                                                 if (!e.event) return;
                                                 setFulfillmentMode(
@@ -1004,44 +811,31 @@ export default function DocumentInvoiceFormModal({
                                     </p>
                                 )}
 
-                                <div className="flex justify-between gap-2 shrink-0 pt-1">
-                                    <div>
-                                        {mode === "create" && (
-                                            <Button
-                                                text="Volver"
-                                                stylingMode="outlined"
-                                                disabled={saving}
-                                                onClick={() => setStep(1)}
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            text="Cancelar"
-                                            stylingMode="outlined"
-                                            disabled={saving}
-                                            onClick={onClose}
-                                        />
-                                        <Button
-                                            text={
-                                                saving
-                                                    ? "Guardando..."
-                                                    : mode === "edit"
-                                                        ? "Guardar borrador"
-                                                        : "Crear factura"
-                                            }
-                                            type="default"
-                                            stylingMode="contained"
-                                            disabled={saving || selectedLines.length === 0}
-                                            className="!bg-focus-300 !text-variant"
-                                            onClick={() => void handleSubmit()}
-                                        />
-                                    </div>
+                                <div className="flex justify-end gap-2 shrink-0 pt-1">
+                                    <Button
+                                        text="Cancelar"
+                                        stylingMode="outlined"
+                                        disabled={saving}
+                                        onClick={onClose}
+                                    />
+                                    <Button
+                                        text={
+                                            saving
+                                                ? "Guardando..."
+                                                : mode === "edit"
+                                                  ? "Guardar borrador"
+                                                  : "Crear factura"
+                                        }
+                                        type="default"
+                                        stylingMode="contained"
+                                        disabled={saving || selectedLines.length === 0}
+                                        className="!bg-focus-300 !text-variant"
+                                        onClick={() => void handleSubmit()}
+                                    />
                                 </div>
                             </>
                         )}
-                    </div>
-                )}
+                </div>
             </div>
         </Popup>
     );

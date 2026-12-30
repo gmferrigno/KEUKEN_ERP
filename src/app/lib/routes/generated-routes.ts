@@ -18,6 +18,12 @@ export const ROUTES = [
     "routeKey": "cashregisters"
   },
   {
+    "id": "accounting/documentDetail",
+    "parentId": "accounting",
+    "path": "/accounting/documentDetail",
+    "routeKey": "documentdetail"
+  },
+  {
     "id": "accounting/documents",
     "parentId": "accounting",
     "path": "/accounting/documents",
@@ -191,6 +197,12 @@ export const ROUTES = [
     "routeKey": "products"
   },
   {
+    "id": "products/articleHandling",
+    "parentId": "products",
+    "path": "/products/articleHandling",
+    "routeKey": "articlehandling"
+  },
+  {
     "id": "products/brands",
     "parentId": "products",
     "path": "/products/brands",
@@ -207,6 +219,12 @@ export const ROUTES = [
     "parentId": "products",
     "path": "/products/combos",
     "routeKey": "combos"
+  },
+  {
+    "id": "products/metadata",
+    "parentId": "products",
+    "path": "/products/metadata",
+    "routeKey": "metadata"
   },
   {
     "id": "products/productDetail",
@@ -238,22 +256,16 @@ export const ROUTES = [
     "routeKey": "providers"
   },
   {
-    "id": "providers/articleHandling",
-    "parentId": "providers",
-    "path": "/providers/articleHandling",
-    "routeKey": "articlehandling"
-  },
-  {
     "id": "providers/inbound-receipts",
     "parentId": "providers",
     "path": "/providers/inbound-receipts",
     "routeKey": "inbound-receipts"
   },
   {
-    "id": "providers/metadata",
+    "id": "providers/purchase-orders",
     "parentId": "providers",
-    "path": "/providers/metadata",
-    "routeKey": "metadata"
+    "path": "/providers/purchase-orders",
+    "routeKey": "purchase-orders"
   },
   {
     "id": "providers/standard-price-sync",

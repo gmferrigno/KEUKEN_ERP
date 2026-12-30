@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import notify from "devextreme/ui/notify";
 import { CheckBox } from "devextreme-react";
 import { canDo } from "@repo/access";
+import { GenericSectionCard } from "@repo/custom-components";
 import { Button, SelectBox } from "@repo/devextreme";
 import ProductOptionsSelect from "@repo/domain-ui/products/shared/components/ProductOptionsSelect";
 import ItemOptionsSelect from "@repo/domain-ui/products/shared/components/ItemOptionsSelect";
@@ -16,11 +17,11 @@ import { ApiError } from "@repo/erp-api-client";
 import { standardPriceSyncService } from "@repo/erp-services/procurement/standardPriceSync.service";
 import { useAuth } from "@/contexts/AuthContext";
 
-const MODES: { value: TFStandardPriceSyncMode; label: string; hint: string }[] = [
-    { value: "manual", label: "Manual", hint: "El costo se carga a mano; no se sincroniza." },
-    { value: "cost_list", label: "Lista de costo", hint: "Toma el precio de las listas de costo de proveedores." },
-    { value: "last_invoice", label: "Última factura", hint: "Toma el precio de la última factura de compra (90 días)." },
-    { value: "last_receipt", label: "Última recepción", hint: "Toma el precio de la última recepción de mercadería." },
+const MODES: { value: TFStandardPriceSyncMode; label: string }[] = [
+    { value: "manual", label: "Manual" },
+    { value: "cost_list", label: "Lista de costo" },
+    { value: "last_invoice", label: "Última factura" },
+    { value: "last_receipt", label: "Última recepción" },
 ];
 
 const AGGS: { value: TFStandardPriceSyncAgg; label: string }[] = [
@@ -35,8 +36,8 @@ const COUNTERS: { key: keyof IFStandardPriceSyncResult; label: string }[] = [
     { key: "processed", label: "Procesados" },
     { key: "updated", label: "Actualizados" },
     { key: "unchanged", label: "Sin cambios" },
-    { key: "skippedEmpty", label: "Sin dato de costo" },
-    { key: "skippedFx", label: "Sin cotización" },
+    { key: "skippedEmpty", label: "Sin dato" },
+    { key: "skippedFx", label: "Sin FX" },
     { key: "skippedAmbiguous", label: "Ambiguos" },
 ];
 
@@ -50,7 +51,6 @@ const errorMessage = (error: unknown, fallback: string) =>
           ? error.message
           : fallback;
 
-/** Configura y ejecuta la sincronización de `standard_price` (F6) de la compañía actual. */
 const StandardPriceSyncClient = () => {
     const { token, currentCompany, permissions, isSuperAdmin } = useAuth();
     const companyId = currentCompany?.id;
@@ -139,8 +139,8 @@ const StandardPriceSyncClient = () => {
             setResult(res);
             notify(
                 res.dryRun
-                    ? "Simulación finalizada (no se escribió nada)"
-                    : `Sincronización finalizada: ${res.updated} actualizado(s)`,
+                    ? "Simulación finalizada"
+                    : `Sincronización: ${res.updated} actualizado(s)`,
                 "success",
                 3500
             );
@@ -152,23 +152,18 @@ const StandardPriceSyncClient = () => {
         }
     };
 
-    const modeHint = MODES.find((m) => m.value === mode)?.hint;
     const runBlocked = !canModify || running || dirty || saved?.mode === "manual";
 
     return (
-        <div className="flex flex-col w-full h-full overflow-auto gap-4 p-1">
-            <section className="rounded-dx border border-main/10 p-4 bg-primary-900/40 flex flex-col gap-3">
-                <div>
-                    <h2 className="text-base font-semibold text-main">Origen del costo estándar</h2>
-                    <p className="text-xs text-main/60">
-                        Define de dónde se toma el costo estándar de los artículos de{" "}
-                        {currentCompany?.name || "la compañía"}.
-                    </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-sm font-medium text-main/80">Modo</label>
+        <div className="flex flex-col w-full h-full overflow-auto gap-3 p-1">
+            <GenericSectionCard
+                title="Origen del costo estándar"
+                className="shrink-0 !border-variant/20"
+                bodyClassName="flex flex-col gap-3 !border-variant/20"
+            >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-1">
+                        <label className="text-xs text-main/60">Modo</label>
                         <SelectBox
                             items={MODES}
                             valueExpr="value"
@@ -182,13 +177,10 @@ const StandardPriceSyncClient = () => {
                             stylingMode="filled"
                             width="100%"
                         />
-                        {modeHint && <span className="text-xs text-main/55">{modeHint}</span>}
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-sm font-medium text-main/80">
-                            Criterio con varios precios
-                        </label>
+                    <div className="flex flex-col gap-1">
+                        <label className="text-xs text-main/60">Criterio</label>
                         <SelectBox
                             items={aggItems}
                             valueExpr="value"
@@ -202,18 +194,13 @@ const StandardPriceSyncClient = () => {
                             stylingMode="filled"
                             width="100%"
                         />
-                        {mode === "cost_list" && (
-                            <span className="text-xs text-main/55">
-                                La lista de costo no admite promedio ponderado por cantidad.
-                            </span>
-                        )}
                     </div>
                 </div>
 
                 <div className="flex justify-end gap-2">
                     <Button
                         text="Descartar"
-                        stylingMode="text"
+                        stylingMode="outlined"
                         disabled={!dirty || saving}
                         onClick={() => {
                             if (!saved) return;
@@ -222,30 +209,24 @@ const StandardPriceSyncClient = () => {
                         }}
                     />
                     <Button
-                        text={saving ? "Guardando…" : "Guardar configuración"}
+                        text={saving ? "Guardando…" : "Guardar"}
                         type="default"
                         stylingMode="contained"
                         disabled={!canModify || !dirty || saving || incompatible}
                         onClick={handleSave}
-                        className="bg-focus-300! rounded-dx! text-variant!"
+                        className="!bg-focus-300 !text-variant"
                     />
                 </div>
-            </section>
+            </GenericSectionCard>
 
-            <section className="rounded-dx border border-main/10 p-4 bg-primary-900/40 flex flex-col gap-3">
-                <div>
-                    <h2 className="text-base font-semibold text-main">Ejecutar sincronización</h2>
-                    <p className="text-xs text-main/60">
-                        Usa la configuración guardada. Sin artículo se procesan todos los de la
-                        compañía; con artículo, solo ese. Con simulación no se escribe nada.
-                    </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-sm font-medium text-main/80">
-                            Producto (opcional)
-                        </label>
+            <GenericSectionCard
+                title="Ejecutar sincronización"
+                className="shrink-0 !border-variant/20"
+                bodyClassName="flex flex-col gap-3 !border-variant/20"
+            >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-1">
+                        <label className="text-xs text-main/60">Producto</label>
                         <ProductOptionsSelect
                             token={token}
                             companyId={companyId}
@@ -256,15 +237,13 @@ const StandardPriceSyncClient = () => {
                                 setItemId("");
                             }}
                             showClearButton
-                            placeholder="Todos los productos"
+                            placeholder="Todos"
                             dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
                             width="100%"
                         />
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-sm font-medium text-main/80">
-                            Ítem (opcional)
-                        </label>
+                    <div className="flex flex-col gap-1">
+                        <label className="text-xs text-main/60">Ítem</label>
                         <ItemOptionsSelect
                             token={token}
                             companyId={companyId}
@@ -275,7 +254,7 @@ const StandardPriceSyncClient = () => {
                                 setItemId(e.value ? String(e.value) : "");
                             }}
                             showClearButton
-                            placeholder="Todos los ítems"
+                            placeholder="Todos"
                             disabled={!productId}
                             dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
                             width="100%"
@@ -283,63 +262,60 @@ const StandardPriceSyncClient = () => {
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <CheckBox
-                        text="Solo simular (no escribir)"
+                        text="Solo simular"
                         value={dryRun}
                         onValueChanged={(e) => setDryRun(Boolean(e.value))}
                     />
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                         {dirty && (
-                            <span className="text-xs text-main/55">
-                                Guardá la configuración antes de ejecutar.
-                            </span>
+                            <span className="text-[11px] text-main/55">Guardá antes de ejecutar</span>
                         )}
                         {saved?.mode === "manual" && !dirty && (
-                            <span className="text-xs text-main/55">
-                                En modo manual no se puede ejecutar.
-                            </span>
+                            <span className="text-[11px] text-main/55">Modo manual: no ejecuta</span>
                         )}
                         <Button
-                            text={running ? "Ejecutando…" : dryRun ? "Simular" : "Sincronizar ahora"}
+                            text={running ? "Ejecutando…" : dryRun ? "Simular" : "Sincronizar"}
                             type="default"
                             stylingMode="contained"
                             disabled={runBlocked}
                             onClick={handleRun}
-                            className="bg-focus-300! rounded-dx! text-variant!"
+                            className="!bg-focus-300 !text-variant"
                         />
                     </div>
                 </div>
 
                 {result && (
-                    <div className="border-t border-main/10 pt-3 flex flex-col gap-2">
-                        <div className="text-xs text-main/60">
-                            {result.dryRun ? "Simulación" : "Sincronización"} · modo{" "}
-                            <strong className="text-main">{result.mode}</strong> · criterio{" "}
-                            <strong className="text-main">{result.agg}</strong>
-                        </div>
+                    <div className="border-t border-variant/20 pt-3 flex flex-col gap-2">
+                        <p className="text-[11px] text-main/60 m-0">
+                            {result.dryRun ? "Simulación" : "Resultado"} · {result.mode} ·{" "}
+                            {result.agg}
+                        </p>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
                             {COUNTERS.map((c) => (
                                 <div
                                     key={c.key}
-                                    className="rounded-dx border border-main/10 bg-main/5 px-3 py-2"
+                                    className="rounded-dx border border-variant/20 bg-primary-0 px-2.5 py-2"
                                 >
                                     <div className="text-[11px] text-main/60">{c.label}</div>
-                                    <div className="text-lg font-semibold text-main">
+                                    <div className="text-base font-semibold text-main tabular-nums">
                                         {String(result[c.key])}
                                     </div>
                                 </div>
                             ))}
                         </div>
                         {result.itemId && (
-                            <div className="text-sm text-main">
-                                Costo estándar resultante:{" "}
-                                <strong>{result.standardPrice ?? "—"}</strong>
-                            </div>
+                            <p className="text-xs text-main m-0">
+                                Costo estándar:{" "}
+                                <span className="font-semibold">
+                                    {result.standardPrice ?? "—"}
+                                </span>
+                            </p>
                         )}
                     </div>
                 )}
-            </section>
+            </GenericSectionCard>
         </div>
     );
 };

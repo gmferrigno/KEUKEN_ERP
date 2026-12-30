@@ -11,8 +11,9 @@ import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AddressModal from "./components/actions/addressModal";
-import AddressDetailModal from "./components/actions/addressDetailModal";
+import AddressModal, {
+    type AddressModalMode,
+} from "./components/actions/addressModal";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: "customer-addresses-grid" });
 
@@ -49,7 +50,7 @@ const AddressesClient = () => {
     const { token, permissions, loading, currentCompany, isSuperAdmin } = useAuth();
     const gridRef = useRef<any>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+    const [modalMode, setModalMode] = useState<AddressModalMode>("create");
     const [selectedAddress, setSelectedAddress] = useState<IFCustomerAddress | null>(null);
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
     const [customerFilterId, setCustomerFilterId] = useState<string | null>(null);
@@ -96,6 +97,16 @@ const AddressesClient = () => {
             gridRef.current.refresh();
         }
     }, []);
+
+    const openModal = useCallback(
+        (mode: AddressModalMode, address?: IFCustomerAddress | null) => {
+            setModalMode(mode);
+            setSelectedAddress(address ?? null);
+            setSelectedCustomerId(address?.customerId ?? customerFilterId);
+            setIsModalOpen(true);
+        },
+        [customerFilterId]
+    );
 
     const dataSource = useMemo(() => {
         return new CustomStore({
@@ -185,21 +196,13 @@ const AddressesClient = () => {
             {
                 icon: "eyeopen",
                 hint: "Ver Detalle",
-                onClick: (data: any) => {
-                    setSelectedAddress(data as IFCustomerAddress);
-                    setSelectedCustomerId(data.customerId);
-                    setIsDetailModalOpen(true);
-                },
+                onClick: (data: any) => openModal("view", data as IFCustomerAddress),
                 visible: canView,
             },
             {
                 icon: "edit",
                 hint: "Editar",
-                onClick: (data: any) => {
-                    setSelectedAddress(data as IFCustomerAddress);
-                    setSelectedCustomerId(data.customerId);
-                    setIsModalOpen(true);
-                },
+                onClick: (data: any) => openModal("edit", data as IFCustomerAddress),
                 visible: (e: any) => !isRecoveryMode && canModify,
             },
             {
@@ -215,82 +218,35 @@ const AddressesClient = () => {
                 visible: (e: any) => isRecoveryMode && isSuperAdmin,
             },
         ],
-        [canView, canModify, isSuperAdmin, isRecoveryMode, token, currentCompany?.id]
+        [canView, canModify, isSuperAdmin, isRecoveryMode, openModal, token, currentCompany?.id]
     );
 
     const columns: IGenericDataGridColumn[] = useMemo(() => {
         const cols: IGenericDataGridColumn[] = [
-            {
-                dataField: "id",
-                caption: "ID",
-                visible: false,
-                allowEditing: false,
-            },
+            { dataField: "id", caption: "ID", visible: false, allowEditing: false },
             {
                 dataField: "customerId",
                 caption: "Cliente",
                 allowEditing: false,
-                width: 220,
-                lookup: {
-                    dataSource: customerOptions,
-                    valueExpr: "id",
-                    displayExpr: "label",
-                },
-                calculateDisplayValue: (row: any) => {
-                    const found = customerOptions.find((c) => c.id === row.customerId);
-                    return found?.label || row.customerId;
-                },
+                calculateDisplayValue: (row: IFCustomerAddress) =>
+                    customerOptions.find((c) => c.id === row.customerId)?.label ||
+                    row.customerId,
             },
-            {
-                dataField: "code",
-                caption: "Código",
-                allowEditing: false,
-                width: 110,
-            },
-            {
-                dataField: "name",
-                caption: "Nombre",
-                allowEditing: false,
-            },
+            { dataField: "name", caption: "Nombre", allowEditing: false },
+            { dataField: "code", caption: "Código PDV", allowEditing: false, width: 120 },
             {
                 dataField: "type",
                 caption: "Tipo",
                 allowEditing: false,
-                width: 160,
-                calculateCellValue: (row: any) =>
+                calculateDisplayValue: (row: IFCustomerAddress) =>
                     Array.isArray(row.type)
-                        ? row.type.map((t: string) => ADDRESS_TYPE_LABELS[t] || t).join(", ")
+                        ? row.type.map((t) => ADDRESS_TYPE_LABELS[t] || t).join(", ")
                         : "",
             },
-            {
-                dataField: "street",
-                caption: "Calle",
-                allowEditing: false,
-            },
-            {
-                dataField: "cityName",
-                caption: "Ciudad",
-                allowEditing: false,
-                width: 160,
-            },
-            {
-                dataField: "stateName",
-                caption: "Provincia",
-                allowEditing: false,
-                width: 140,
-            },
-            {
-                dataField: "countryName",
-                caption: "País",
-                allowEditing: false,
-                width: 120,
-            },
-            {
-                dataField: "zip",
-                caption: "CP",
-                allowEditing: false,
-                width: 80,
-            },
+            { dataField: "street", caption: "Calle", allowEditing: false },
+            { dataField: "cityName", caption: "Ciudad", allowEditing: false, width: 140 },
+            { dataField: "stateName", caption: "Provincia", allowEditing: false, width: 140 },
+            { dataField: "zip", caption: "CP", allowEditing: false, width: 90 },
             {
                 dataField: "active",
                 caption: "Activo",
@@ -327,13 +283,9 @@ const AddressesClient = () => {
             allowUpdating: false,
             allowDeleting: false,
             useIcons: true,
-            onAdd: () => {
-                setSelectedAddress(null);
-                setSelectedCustomerId(customerFilterId);
-                setIsModalOpen(true);
-            },
+            onAdd: () => openModal("create", null),
         }),
-        [canModify, customerFilterId, isRecoveryMode]
+        [canModify, isRecoveryMode, openModal]
     );
 
     const handleToolbarPreparing = useCallback(
@@ -407,29 +359,21 @@ const AddressesClient = () => {
 
             <AddressModal
                 isOpen={isModalOpen}
-                onClose={() => {
-                    setIsModalOpen(false);
+                mode={modalMode}
+                onClose={() => setIsModalOpen(false)}
+                onHidden={() => {
                     setSelectedAddress(null);
                     setSelectedCustomerId(null);
+                    setModalMode("create");
                 }}
                 onSuccess={refreshGrid}
                 addressId={selectedAddress?.id ?? null}
                 customerId={selectedCustomerId}
-                initialData={selectedAddress}
-            />
-
-            <AddressDetailModal
-                isOpen={isDetailModalOpen}
-                onClose={() => {
-                    setIsDetailModalOpen(false);
-                    setSelectedAddress(null);
-                    setSelectedCustomerId(null);
-                }}
-                address={selectedAddress}
                 customerLabel={
                     customerOptions.find((c) => c.id === selectedCustomerId)?.label ||
                     selectedCustomerId
                 }
+                initialData={selectedAddress}
             />
         </div>
     );

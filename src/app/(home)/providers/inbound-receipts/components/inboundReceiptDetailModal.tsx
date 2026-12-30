@@ -1,8 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { Popup, Position, ToolbarItem } from "devextreme-react/popup";
 import { Button } from "@repo/devextreme";
 import { IFInboundReceipt } from "@repo/api-contracts/erp";
+import { useAuth } from "@/contexts/AuthContext";
+import { inboundReceiptsService } from "@repo/erp-services/procurement/inboundReceipts.service";
+import { IFPoLineReceipt } from "@repo/api-contracts/erp";
+import { ApiError } from "@repo/erp-api-client";
+import notify from "devextreme/ui/notify";
 
 interface Props {
     isOpen: boolean;
@@ -21,14 +27,55 @@ export default function InboundReceiptDetailModal({
     onConfirm,
     onCancel,
 }: Props) {
+    const { token, currentCompany } = useAuth();
     const canConfirm = receipt?.state === "draft";
     const canCancelBiz = receipt?.state === "draft" || receipt?.state === "confirmed";
+    const [expandedLineId, setExpandedLineId] = useState<string | null>(null);
+    const [lineReceipts, setLineReceipts] = useState<IFPoLineReceipt[]>([]);
+    const [loadingReceipts, setLoadingReceipts] = useState(false);
+
+    const loadLineReceipts = async (lineId: string) => {
+        if (!token || !currentCompany?.id || !receipt?.purchaseOrderId || !lineId) {
+            return;
+        }
+        if (expandedLineId === lineId) {
+            setExpandedLineId(null);
+            setLineReceipts([]);
+            return;
+        }
+        setExpandedLineId(lineId);
+        setLoadingReceipts(true);
+        try {
+            const rows = await inboundReceiptsService.getPoLineReceipts(
+                receipt.purchaseOrderId,
+                lineId,
+                token,
+                currentCompany.id
+            );
+            setLineReceipts(rows || []);
+        } catch (error) {
+            const msg =
+                error instanceof ApiError
+                    ? error.message
+                    : error instanceof Error
+                      ? error.message
+                      : "No se pudieron cargar recepciones de la línea";
+            notify(msg, "error", 3500);
+            setLineReceipts([]);
+        } finally {
+            setLoadingReceipts(false);
+        }
+    };
 
     return (
         <Popup
             visible={isOpen && !!receipt}
             onHiding={onClose}
-            onHidden={onHidden}
+            onHidden={() => {
+                setExpandedLineId(null);
+                setLineReceipts([]);
+                onHidden?.();
+            }}
             dragEnabled={false}
             hideOnOutsideClick
             showCloseButton
@@ -89,22 +136,80 @@ export default function InboundReceiptDetailModal({
                             {receipt.lines.length === 0 && (
                                 <p className="text-main/60">Sin líneas</p>
                             )}
-                            {receipt.lines.map((line, idx) => (
-                                <div
-                                    key={line.id || idx}
-                                    className="py-1.5 border-b border-main/5 last:border-0"
-                                >
-                                    <div className="text-main">
-                                        {line.itemName || line.itemSku || line.itemId}
+                            {receipt.lines.map((line, idx) => {
+                                const poLineId = line.purchaseOrderLineId || "";
+                                const isOpenLine = expandedLineId === poLineId && !!poLineId;
+                                return (
+                                    <div
+                                        key={line.id || idx}
+                                        className="py-1.5 border-b border-main/5 last:border-0"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="text-main">
+                                                    {line.itemName ||
+                                                        line.itemSku ||
+                                                        line.itemId}
+                                                </div>
+                                                <div className="text-main/60 text-xs">
+                                                    qty {line.productUomQty}
+                                                    {poLineId
+                                                        ? ` · PO line ${poLineId.slice(0, 8)}…`
+                                                        : ""}
+                                                </div>
+                                            </div>
+                                            {receipt.purchaseOrderId && poLineId && (
+                                                <Button
+                                                    text={
+                                                        isOpenLine
+                                                            ? "Ocultar"
+                                                            : "Recepciones"
+                                                    }
+                                                    stylingMode="text"
+                                                    height={26}
+                                                    onClick={() =>
+                                                        void loadLineReceipts(poLineId)
+                                                    }
+                                                />
+                                            )}
+                                        </div>
+                                        {isOpenLine && (
+                                            <div className="mt-1.5 rounded-dx border border-main/10 bg-primary-500/30 p-2 text-xs">
+                                                {loadingReceipts ? (
+                                                    <p className="text-main/50 m-0 animate-pulse">
+                                                        Cargando…
+                                                    </p>
+                                                ) : lineReceipts.length === 0 ? (
+                                                    <p className="text-main/55 m-0">
+                                                        Sin recepciones en esta línea de OC
+                                                    </p>
+                                                ) : (
+                                                    lineReceipts.map((r, rIdx) => (
+                                                        <div
+                                                            key={r.id || rIdx}
+                                                            className="flex justify-between gap-2 py-0.5 border-b border-main/5 last:border-0"
+                                                        >
+                                                            <span>
+                                                                qty {r.productUomQty ?? "—"}
+                                                                {r.state
+                                                                    ? ` · ${r.state}`
+                                                                    : ""}
+                                                            </span>
+                                                            <span className="text-main/50">
+                                                                {r.inboundReceiptId
+                                                                    ? String(
+                                                                          r.inboundReceiptId
+                                                                      ).slice(0, 8) + "…"
+                                                                    : "—"}
+                                                            </span>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
-                                    <div className="text-main/60 text-xs">
-                                        qty {line.productUomQty}
-                                        {line.purchaseOrderLineId
-                                            ? ` · PO line ${line.purchaseOrderLineId.slice(0, 8)}…`
-                                            : ""}
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 

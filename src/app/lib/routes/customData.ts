@@ -20,7 +20,7 @@ export type TRouteKey =
     'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'system' |
     'audit' | 'localization' | 'structure' | 'branches' | 'establishments' | 'logisticcenters' | 'audiences' | 'details' | 'mapa' | 'companies' | 'combos' |
     'sysadmin' | 'licenses' | 'firebird' |
-    'inbound-receipts' | 'standard-price-sync' | 'packages' | 'issuance-config';
+    'inbound-receipts' | 'purchase-orders' | 'standard-price-sync' | 'packages' | 'issuance-config';
 
 export type TCustomDataRoutes = Record<TRouteKey, ICustomDataRoute>;
 
@@ -140,7 +140,6 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         icon: 'servicebell',
         text: 'Manejo de Artículos',
         position: 3,
-        parentSubText: 'Proveedores'
     },
     productdetail: {
         icon: 'card',
@@ -191,9 +190,9 @@ export const CustomDataRoutes: TCustomDataRoutes = {
     },
     providers: {
         icon: 'group',
-        text: 'Configuraciones',
+        text: 'Proveedores',
         position: 70,
-        parentSubText: 'Proveedores'
+        parentSubText: 'Listado de Proveedores',
     },
     localization: {
         icon: 'globe',
@@ -363,15 +362,20 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Consignaciones',
         position: 90
     },
+    'purchase-orders': {
+        icon: 'cart',
+        text: 'Órdenes de Compra',
+        position: 71,
+    },
     'inbound-receipts': {
         icon: 'product',
         text: 'Recepciones de Entrada',
-        position: 72
+        position: 72,
     },
     'standard-price-sync': {
         icon: 'refresh',
         text: 'Sincronización de Costos',
-        position: 74
+        position: 74,
     },
     packages: {
         icon: 'box',
