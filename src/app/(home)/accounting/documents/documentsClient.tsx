@@ -4,7 +4,7 @@ import { canDo } from "@repo/access";
 import { documentsService } from "@repo/erp-services/documents.service";
 import { codelistsService } from "@repo/erp-services/codelists.service";
 import { IBDocumentsListParams, IFCodelistDocumentType } from "@repo/api-contracts/erp";
-import { Button, escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
+import { escapeHtmlValue, GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
 import { useAuth } from "@/contexts/AuthContext";
 import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import CustomStore from "devextreme/data/custom_store";
@@ -268,96 +268,75 @@ const DocumentsClient = () => {
         [canWrite]
     );
 
+    const openCreateForm = useCallback(() => {
+        setFormMode("create");
+        setEditDocumentId(null);
+        setFormOpen(true);
+    }, []);
+
     return (
-        <div className="flex flex-col w-full min-w-full h-full bg-dx-primary/10 rounded-dx font-sans overflow-hidden">
-            <div className="w-full h-full flex flex-col gap-2 p-2 min-h-0">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                        <DocumentsFilters filters={filters} onChange={handleFiltersChange} />
-                    </div>
-                    {canWrite && (
-                        <Button
-                            text="Nueva factura"
-                            type="default"
-                            stylingMode="contained"
-                            className="!bg-focus-300 !text-variant shrink-0"
-                            onClick={() => {
-                                setFormMode("create");
-                                setEditDocumentId(null);
-                                setFormOpen(true);
-                            }}
-                        />
-                    )}
-                </div>
-                <div className="flex-1 min-h-0">
-                    <GenericDataGrid
-                        ref={gridRef}
-                        gridId="documents-grid"
-                        keyExpr="id"
-                        dataSource={dataSource}
-                        remoteOperations={true}
-                        columns={columns}
-                        columnDefaults={{ allowFiltering: false, allowHeaderFiltering: false }}
-                        allowColumnReordering={true}
-                        allowColumnResizing={true}
-                        showBorders={true}
-                        rowAlternationEnabled={true}
-                        hoverStateEnabled={true}
-                        paging={{ enabled: true, pageSize: 20, pageSizes: [10, 20, 50, 100] }}
-                        sorting={{ mode: 'multiple' }}
-                        filterRow={false}
-                        headerFilter={false}
-                        filterPanel={false}
-                        grouping={{ autoExpandAll: false, contextMenuEnabled: true }}
-                        groupPanel={true}
-                        searchPanel={{
-                            visible: true,
-                            width: 350,
-                            placeholder: 'Buscar documentos...',
-                            highlightSearchText: true,
-                        }}
-                        selection={{ mode: 'none' }}
-                        actions={actions}
-                        editing={{
-                            allowAdding: false,
-                            allowUpdating: false,
-                            allowDeleting: false,
-                            allowDetail: true,
-                            useIcons: true,
-                            onViewDetails: (data: { id: string }) => {
-                                window.open(`/accounting/documentDetail?id=${data.id}`, '_blank');
-                            },
-                        }}
-                        export={{
-                            enabled: true,
-                            fileName: 'Documentos',
-                            allowExportSelectedData: true,
-                            formats: ['xlsx'],
-                        }}
-                        columnChooser={true}
-                        columnFixing={true}
-                        stateStoring={{
-                            enabled: true,
-                            type: 'custom',
-                            storageKey: 'documents-grid',
-                            savingTimeout: 1000,
-                            customLoad,
-                            customSave,
-                        }}
-                        scrolling={{ mode: 'standard' }}
-                        onToolbarPreparing={(e) => {
-                            e.toolbarOptions.items.unshift({
-                                location: 'after',
-                                widget: 'dxButton',
-                                options: {
-                                    icon: 'refresh',
-                                    hint: 'Actualizar',
-                                    onClick: () => setRefreshVersion((v) => v + 1),
-                                },
-                            });
-                        }}
-                    />
-                </div>
+        <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden font-sans">
+            <div className="shrink-0 rounded-dx bg-primary-900/20 p-1">
+                <DocumentsFilters filters={filters} onChange={handleFiltersChange} />
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden rounded-dx bg-dx-primary/10">
+                <GenericDataGrid
+                    ref={gridRef}
+                    gridId="documents-grid"
+                    keyExpr="id"
+                    dataSource={dataSource}
+                    remoteOperations={true}
+                    columns={columns}
+                    columnDefaults={{ allowFiltering: false, allowHeaderFiltering: false }}
+                    allowColumnReordering={true}
+                    allowColumnResizing={true}
+                    showBorders={true}
+                    rowAlternationEnabled={true}
+                    hoverStateEnabled={true}
+                    paging={{ enabled: true, pageSize: 20, pageSizes: [10, 20, 50, 100] }}
+                    sorting={{ mode: 'multiple' }}
+                    filterRow={false}
+                    headerFilter={false}
+                    filterPanel={false}
+                    grouping={{ autoExpandAll: false, contextMenuEnabled: true }}
+                    groupPanel={true}
+                    searchPanel={{
+                        visible: true,
+                        width: 350,
+                        placeholder: 'Buscar documentos...',
+                        highlightSearchText: true,
+                    }}
+                    selection={{ mode: 'none' }}
+                    actions={actions}
+                    editing={{
+                        allowAdding: canWrite,
+                        allowUpdating: false,
+                        allowDeleting: false,
+                        allowDetail: true,
+                        useIcons: true,
+                        onAdd: openCreateForm,
+                        onViewDetails: (data: { id: string }) => {
+                            window.open(`/accounting/documentDetail?id=${data.id}`, '_blank');
+                        },
+                    }}
+                    export={{
+                        enabled: true,
+                        fileName: 'Documentos',
+                        allowExportSelectedData: true,
+                        formats: ['xlsx'],
+                    }}
+                    columnChooser={true}
+                    columnFixing={true}
+                    stateStoring={{
+                        enabled: true,
+                        type: 'custom',
+                        storageKey: 'documents-grid',
+                        savingTimeout: 1000,
+                        customLoad,
+                        customSave,
+                    }}
+                    scrolling={{ mode: 'standard' }}
+                />
             </div>
 
             {formOpen && (

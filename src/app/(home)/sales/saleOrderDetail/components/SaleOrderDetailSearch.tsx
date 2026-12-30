@@ -15,9 +15,7 @@ function navigateSaleOrderDetail(router: ReturnType<typeof useRouter>, orderId: 
 interface SaleOrderDetailSearchProps {
     value: string | null;
     orders: IFSaleOrder[];
-    /** Nombre conocido (detalle cargado o item del listado). */
     selectedLabel?: string | null;
-    /** Bloquea búsqueda/cambio mientras se carga el detalle. */
     disabled?: boolean;
 }
 

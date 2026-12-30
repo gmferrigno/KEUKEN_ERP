@@ -21,6 +21,10 @@ interface BackorderFormModalProps {
     mode: "create" | "edit";
     lines: IFSaleOrderLine[];
     backorder: IFBackorder | null;
+    /** En alta: línea preseleccionada (p. ej. desde la grilla de líneas). */
+    initialLineId?: string | null;
+    /** Si hay `initialLineId`, el selector de línea queda solo lectura. */
+    lineReadOnly?: boolean;
     onClose: () => void;
     onHidden?: () => void;
     onSuccess: () => void;
@@ -46,12 +50,15 @@ export default function BackorderFormModal({
     mode,
     lines,
     backorder,
+    initialLineId = null,
+    lineReadOnly = false,
     onClose,
     onHidden,
     onSuccess,
 }: BackorderFormModalProps) {
     const { token, currentCompany } = useAuth();
     const isEdit = mode === "edit";
+    const lockLine = !isEdit && lineReadOnly && Boolean(initialLineId);
 
     const [lineId, setLineId] = useState<string | null>(null);
     const [qty, setQty] = useState(1);
@@ -69,13 +76,18 @@ export default function BackorderFormModal({
             setNotes(backorder.notes || "");
             setSetPromised(backorder.state === "promised");
         } else {
-            setLineId(null);
-            setQty(1);
+            const preselected = initialLineId
+                ? lines.find((l) => l.id === initialLineId) || null
+                : null;
+            setLineId(preselected?.id ?? null);
+            setQty(preselected?.productUomQty && preselected.productUomQty > 0
+                ? preselected.productUomQty
+                : 1);
             setPromiseDate(null);
             setNotes("");
             setSetPromised(false);
         }
-    }, [isOpen, isEdit, backorder]);
+    }, [isOpen, isEdit, backorder, initialLineId, lines]);
 
     const selectedLine = useMemo(
         () => lines.find((l) => l.id === lineId) || null,
@@ -125,7 +137,7 @@ export default function BackorderFormModal({
             notify(
                 parseSaleOrderError(
                     error,
-                    isEdit ? "No se pudo actualizar el backorder" : "No se pudo crear el backorder"
+                    isEdit ? "No se pudo actualizar el pendiente" : "No se pudo crear el pendiente"
                 ).message,
                 "error",
                 4500
@@ -146,69 +158,63 @@ export default function BackorderFormModal({
             hideOnOutsideClick={!saving}
             showCloseButton={!saving}
             showTitle={true}
-            title={isEdit ? "Editar backorder" : "Nuevo backorder"}
+            title={isEdit ? "Editar pendiente" : "Nuevo pendiente"}
             width={520}
             height="auto"
             className="rounded-dx"
         >
             <div className="flex flex-col gap-3 p-2 max-h-[78vh] overflow-y-auto custom-scrollbar">
-                {isEdit ? (
-                    <div className="rounded-dx border border-main/10 bg-main/5 px-3 py-2 text-sm text-main">
-                        {(() => {
-                            const line = lines.find((l) => l.id === backorder?.saleOrderLineId);
-                            return line
-                                ? lineLabel(line)
-                                : `Línea ${backorder?.saleOrderLineId ?? ""} · cant. ${backorder?.qtyBackordered ?? "—"}`;
-                        })()}
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-sm font-medium text-main/80">Línea del pedido *</label>
-                        <SelectBox
-                            dataSource={lines}
-                            valueExpr="id"
-                            displayExpr={lineLabel}
-                            value={lineId}
-                            onValueChanged={(e) => {
-                                if (!e.event) return;
-                                setLineId(e.value || null);
-                            }}
-                            searchEnabled={true}
-                            placeholder="Seleccione una línea..."
-                            disabled={saving}
-                            dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
-                            width="100%"
-                        />
-                    </div>
-                )}
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium text-main/80">
+                        Línea del pedido{isEdit || lockLine ? "" : " *"}
+                    </label>
+                    <SelectBox
+                        dataSource={lines}
+                        valueExpr="id"
+                        displayExpr={lineLabel}
+                        value={lineId}
+                        onValueChanged={(e) => {
+                            if (!e.event || isEdit || lockLine) return;
+                            setLineId(e.value || null);
+                        }}
+                        searchEnabled={!isEdit && !lockLine}
+                        placeholder="Seleccione una línea..."
+                        readOnly={isEdit || lockLine}
+                        disabled={saving && !isEdit && !lockLine}
+                        dropDownOptions={{ wrapperAttr: { class: "popup-menu-container" } }}
+                        width="100%"
+                    />
+                </div>
 
-                {!isEdit && (
-                    <div className="flex flex-col gap-1.5 max-w-xs">
-                        <label className="text-sm font-medium text-main/80">Cantidad *</label>
-                        <NumberBox
-                            value={qty}
-                            onValueChanged={(e) => setQty(Number(e.value) || 0)}
-                            min={0.01}
-                            showSpinButtons
+                <div className="flex flex-row items-end gap-3 w-full">
+                    {!isEdit && (
+                        <div className="flex flex-col gap-1.5 w-[30%] min-w-0">
+                            <label className="text-sm font-medium text-main/80">Cantidad *</label>
+                            <NumberBox
+                                value={qty}
+                                onValueChanged={(e) => setQty(Number(e.value) || 0)}
+                                min={0.01}
+                                showSpinButtons
+                                stylingMode="filled"
+                                disabled={saving}
+                                width="100%"
+                            />
+                        </div>
+                    )}
+                    <div className="flex flex-col gap-1.5 w-[70%] min-w-0">
+                        <label className="text-sm font-medium text-main/80">Fecha promesa</label>
+                        <DateBox
+                            type="date"
+                            value={promiseDate}
+                            onValueChanged={(e) => setPromiseDate(e.value ?? null)}
+                            displayFormat="dd/MM/yyyy"
+                            showClearButton
                             stylingMode="filled"
                             disabled={saving}
+                            className="!rounded-dx"
                             width="100%"
                         />
                     </div>
-                )}
-
-                <div className="flex flex-col gap-1.5 max-w-xs">
-                    <label className="text-sm font-medium text-main/80">Fecha promesa</label>
-                    <DateBox
-                        type="date"
-                        value={promiseDate}
-                        onValueChanged={(e) => setPromiseDate(e.value ?? null)}
-                        displayFormat="dd/MM/yyyy"
-                        showClearButton
-                        stylingMode="filled"
-                        disabled={saving}
-                        className="!rounded-dx"
-                    />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -234,7 +240,7 @@ export default function BackorderFormModal({
                 <div className="flex justify-end gap-2 pt-3 border-t border-main/10">
                     <Button text="Cancelar" stylingMode="text" onClick={onClose} disabled={saving} />
                     <Button
-                        text={saving ? "Guardando..." : isEdit ? "Guardar" : "Crear backorder"}
+                        text={saving ? "Guardando..." : isEdit ? "Guardar" : "Crear pendiente"}
                         type="default"
                         stylingMode="contained"
                         onClick={() => void handleSave()}

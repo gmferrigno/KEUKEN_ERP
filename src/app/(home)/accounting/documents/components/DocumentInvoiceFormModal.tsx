@@ -7,6 +7,12 @@ import DateBox from "devextreme-react/date-box";
 import { NumberBox } from "devextreme-react/number-box";
 import { CheckBox } from "devextreme-react/check-box";
 import notify from "devextreme/ui/notify";
+import {
+    GenericCardSkeleton,
+    GenericSectionCard,
+    GenericTabs,
+    type ITabItem,
+} from "@repo/custom-components";
 import { Button, SelectBox } from "@repo/devextreme";
 import {
     IFCodelistEntry,
@@ -172,6 +178,7 @@ export default function DocumentInvoiceFormModal({
     const [origin, setOrigin] = useState<TOrigin>("sale_order");
     const [saving, setSaving] = useState(false);
     const [loadingSource, setLoadingSource] = useState(false);
+    const [catalogsReady, setCatalogsReady] = useState(false);
 
     const [saleOrders, setSaleOrders] = useState<IFSaleOrder[]>([]);
     const [remitos, setRemitos] = useState<
@@ -226,6 +233,7 @@ export default function DocumentInvoiceFormModal({
     useEffect(() => {
         if (!isOpen || !token || !currentCompany?.id) return;
         let cancelled = false;
+        setCatalogsReady(false);
 
         Promise.all([
             codelistsService.getUnitCodes(token, currentCompany.id),
@@ -275,6 +283,9 @@ export default function DocumentInvoiceFormModal({
                     "error",
                     4000
                 );
+            })
+            .finally(() => {
+                if (!cancelled) setCatalogsReady(true);
             });
 
         return () => {
@@ -593,7 +604,81 @@ export default function DocumentInvoiceFormModal({
     };
 
     const title =
-        mode === "edit" ? "Editar borrador de factura" : "Nueva factura (380)";
+        mode === "edit" ? "Editar borrador de factura" : "Nueva factura";
+
+    const originTabs: ITabItem[] = useMemo(
+        () => [
+            {
+                id: "sale_order",
+                label: "Desde pedido",
+                content: (
+                    <div className="p-2.5">
+                        <SelectBox
+                            dataSource={saleOrders}
+                            valueExpr="id"
+                            displayExpr={(item: IFSaleOrder) =>
+                                item
+                                    ? `${item.name} · ${item.customerName || ""}`
+                                    : ""
+                            }
+                            value={saleOrderId}
+                            onValueChanged={(e) => {
+                                if (!e.event) return;
+                                setSaleOrderId(e.value || null);
+                            }}
+                            placeholder={
+                                catalogsReady
+                                    ? "Pedido..."
+                                    : "Cargando opciones..."
+                            }
+                            noDataText={
+                                catalogsReady
+                                    ? "No hay pedidos disponibles"
+                                    : "Cargando opciones..."
+                            }
+                            searchEnabled
+                            disabled={!catalogsReady}
+                            stylingMode="filled"
+                            width="100%"
+                        />
+                    </div>
+                ),
+            },
+            {
+                id: "remito",
+                label: "Desde remito",
+                content: (
+                    <div className="p-2.5">
+                        <SelectBox
+                            dataSource={remitos}
+                            valueExpr="id"
+                            displayExpr="label"
+                            value={remitoId}
+                            onValueChanged={(e) => {
+                                if (!e.event) return;
+                                setRemitoId(e.value || null);
+                            }}
+                            placeholder={
+                                catalogsReady
+                                    ? "Remito..."
+                                    : "Cargando opciones..."
+                            }
+                            noDataText={
+                                catalogsReady
+                                    ? "No hay remitos disponibles"
+                                    : "Cargando opciones..."
+                            }
+                            searchEnabled
+                            disabled={!catalogsReady}
+                            stylingMode="filled"
+                            width="100%"
+                        />
+                    </div>
+                ),
+            },
+        ],
+        [saleOrders, remitos, saleOrderId, remitoId, catalogsReady]
+    );
 
     return (
         <Popup
@@ -603,76 +688,25 @@ export default function DocumentInvoiceFormModal({
             showCloseButton={!saving}
             title={title}
             width={860}
-            height="90%"
+            height="auto"
+            maxHeight="80vh"
         >
-            <div className="flex flex-col gap-3 h-full min-h-0 p-1">
+            <div className="flex flex-col gap-3 p-1 max-h-[calc(80vh-3.5rem)] overflow-y-auto custom-scrollbar min-h-0">
                 {mode === "create" && step === 1 && (
                     <div className="flex flex-col gap-3">
                         <p className="text-sm text-main/70">
                             Elegí el origen: un pedido confirmado o un remito emitido.
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                text="Desde pedido"
-                                stylingMode={
-                                    origin === "sale_order" ? "contained" : "outlined"
-                                }
-                                type="default"
-                                onClick={() => setOrigin("sale_order")}
-                                className={
-                                    origin === "sale_order"
-                                        ? "!bg-focus-300 !text-variant"
-                                        : undefined
-                                }
-                            />
-                            <Button
-                                text="Desde remito"
-                                stylingMode={
-                                    origin === "remito" ? "contained" : "outlined"
-                                }
-                                type="default"
-                                onClick={() => setOrigin("remito")}
-                                className={
-                                    origin === "remito"
-                                        ? "!bg-focus-300 !text-variant"
-                                        : undefined
-                                }
-                            />
-                        </div>
-
-                        {origin === "sale_order" ? (
-                            <SelectBox
-                                dataSource={saleOrders}
-                                valueExpr="id"
-                                displayExpr={(item: IFSaleOrder) =>
-                                    item
-                                        ? `${item.name} · ${item.customerName || ""}`
-                                        : ""
-                                }
-                                value={saleOrderId}
-                                onValueChanged={(e) => {
-                                    if (!e.event) return;
-                                    setSaleOrderId(e.value || null);
-                                }}
-                                placeholder="Pedido en estado sale..."
-                                searchEnabled
-                                width="100%"
-                            />
-                        ) : (
-                            <SelectBox
-                                dataSource={remitos}
-                                valueExpr="id"
-                                displayExpr="label"
-                                value={remitoId}
-                                onValueChanged={(e) => {
-                                    if (!e.event) return;
-                                    setRemitoId(e.value || null);
-                                }}
-                                placeholder="Remito (tipo 270)..."
-                                searchEnabled
-                                width="100%"
-                            />
-                        )}
+                        <GenericTabs
+                            variant="folder"
+                            activeTabId={origin}
+                            onTabChange={(tabId) => setOrigin(tabId as TOrigin)}
+                            keepMounted
+                            tabs={originTabs}
+                            containerClassName="flex flex-col w-full min-h-0"
+                            headerClassName="flex items-stretch gap-0 w-full shrink-0 relative z-[1] bg-primary-500/20 border border-main/20 border-b-0 rounded-t-dx"
+                            contentClassName="min-h-0 overflow-hidden flex flex-col relative bg-primary-500 border border-main/20 rounded-b-dx"
+                        />
 
                         <div className="flex justify-end gap-2 pt-2">
                             <Button text="Cancelar" stylingMode="outlined" onClick={onClose} />
@@ -699,13 +733,28 @@ export default function DocumentInvoiceFormModal({
 
                 {(mode === "edit" || step === 2) && (
                     <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
-                        {loadingSource ? (
-                            <p className="text-sm text-main/50 animate-pulse">
-                                Cargando datos...
-                            </p>
+                        {!catalogsReady || loadingSource ? (
+                            <>
+                                <GenericCardSkeleton
+                                    title="Datos del documento"
+                                    rows={3}
+                                    className="shrink-0 !border-variant/20"
+                                    bodyClassName="!border-variant/20"
+                                />
+                                <GenericCardSkeleton
+                                    title="Líneas"
+                                    rows={4}
+                                    className="shrink-0 !border-variant/20"
+                                    bodyClassName="!border-variant/20"
+                                />
+                            </>
                         ) : (
                             <>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 shrink-0">
+                                <GenericSectionCard
+                                    title="Datos del documento"
+                                    className="shrink-0 !border-variant/20"
+                                    bodyClassName="grid grid-cols-1 md:grid-cols-3 gap-2 !border-variant/20"
+                                >
                                     <TextBox
                                         value={documentNumber}
                                         onValueChanged={(e) =>
@@ -722,8 +771,8 @@ export default function DocumentInvoiceFormModal({
                                             setIssueDate(
                                                 e.value
                                                     ? new Date(e.value)
-                                                          .toISOString()
-                                                          .slice(0, 10)
+                                                        .toISOString()
+                                                        .slice(0, 10)
                                                     : todayIso()
                                             )
                                         }
@@ -820,7 +869,132 @@ export default function DocumentInvoiceFormModal({
                                             />
                                         </div>
                                     )}
-                                </div>
+                                </GenericSectionCard>
+
+                                <GenericSectionCard
+                                    title="Líneas"
+                                    className="shrink-0 !border-variant/20"
+                                    bodyClassName="flex flex-col gap-0 !border-variant/20 !p-0 overflow-hidden"
+                                >
+                                    <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_6.5rem_6.5rem_6.5rem] gap-0 items-center text-xs font-medium text-main/70 shrink-0 border-b border-variant/20">
+                                        <span className="px-2 py-1.5 border-r border-variant/20" />
+                                        <span className="px-2 py-1.5 border-r border-variant/20">
+                                            Descripción
+                                        </span>
+                                        <span className="px-2 py-1.5 text-right border-r border-variant/20">
+                                            Cant.
+                                        </span>
+                                        <span className="px-2 py-1.5 border-r border-variant/20">
+                                            UoM
+                                        </span>
+                                        <span className="px-2 py-1.5 text-right border-r border-variant/20">
+                                            Precio
+                                        </span>
+                                        <span className="px-2 py-1.5 text-right">
+                                            Importe
+                                        </span>
+                                    </div>
+                                    <div className="h-[20vh] overflow-y-auto custom-scrollbar flex flex-col gap-0 min-h-0">
+                                        {lines.map((line, index) => (
+                                            <div
+                                                key={line.key}
+                                                className={`grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_6.5rem_6.5rem_6.5rem] gap-0 items-center border-b border-variant/20 last:border-b-0 ${
+                                                    index % 2 === 0
+                                                        ? "bg-primary-0"
+                                                        : "bg-primary-500"
+                                                }`}
+                                            >
+                                                <div className="px-2 py-1.5 border-r border-variant/20 flex items-center justify-center">
+                                                    <CheckBox
+                                                        value={line.selected}
+                                                        onValueChanged={(e) =>
+                                                            updateLine(line.key, {
+                                                                selected: Boolean(
+                                                                    e.value
+                                                                ),
+                                                            })
+                                                        }
+                                                    />
+                                                </div>
+                                                <div className="px-2 py-1.5 border-r border-variant/20 min-w-0 truncate text-sm text-main leading-snug">
+                                                    {line.description}
+                                                </div>
+                                                <div className="px-2 py-1.5 border-r border-variant/20 min-w-0">
+                                                    <NumberBox
+                                                        value={line.quantity}
+                                                        min={0}
+                                                        onValueChanged={(e) =>
+                                                            updateLine(line.key, {
+                                                                quantity: Number(
+                                                                    e.value ?? 0
+                                                                ),
+                                                            })
+                                                        }
+                                                        height={30}
+                                                        stylingMode="filled"
+                                                        width="100%"
+                                                        className="!rounded-dx"
+                                                        inputAttr={{
+                                                            class: "!text-right",
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="px-2 py-1.5 border-r border-variant/20 min-w-0">
+                                                    <SelectBox
+                                                        dataSource={unitCodes}
+                                                        valueExpr="code"
+                                                        displayExpr="name"
+                                                        value={line.unitCode}
+                                                        onValueChanged={(e) => {
+                                                            if (!e.event) return;
+                                                            updateLine(line.key, {
+                                                                unitCode:
+                                                                    e.value ||
+                                                                    defaultUnit,
+                                                            });
+                                                        }}
+                                                        height={30}
+                                                        width="100%"
+                                                    />
+                                                </div>
+                                                <div className="px-2 py-1.5 border-r border-variant/20 min-w-0">
+                                                    <NumberBox
+                                                        value={line.unitPrice}
+                                                        min={0}
+                                                        onValueChanged={(e) =>
+                                                            updateLine(line.key, {
+                                                                unitPrice: Number(
+                                                                    e.value ?? 0
+                                                                ),
+                                                            })
+                                                        }
+                                                        height={30}
+                                                        stylingMode="filled"
+                                                        width="100%"
+                                                        className="!rounded-dx"
+                                                        inputAttr={{
+                                                            class: "!text-right",
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-main/85">
+                                                    {line.lineExtensionAmount.toLocaleString(
+                                                        "es-AR",
+                                                        {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        }
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {lines.length === 0 && (
+                                            <p className="py-6 text-center text-sm text-main/50 m-0">
+                                                Sin líneas para facturar
+                                            </p>
+                                        )}
+                                    </div>
+                                </GenericSectionCard>
 
                                 {saleOrderDetail && mode === "create" && (
                                     <p className="text-xs text-main/55 shrink-0">
@@ -829,111 +1003,6 @@ export default function DocumentInvoiceFormModal({
                                         {saleOrderDetail.customerAddressName || "—"}
                                     </p>
                                 )}
-
-                                <div className="flex-1 min-h-0 overflow-auto rounded-dx border border-main/15">
-                                    <table className="w-full text-sm">
-                                        <thead className="sticky top-0 bg-primary-500 border-b border-main/15 text-left text-xs text-main/60">
-                                            <tr>
-                                                <th className="p-2 w-10" />
-                                                <th className="p-2">Descripción</th>
-                                                <th className="p-2 w-28">Cant.</th>
-                                                <th className="p-2 w-28">UoM</th>
-                                                <th className="p-2 w-32">Precio</th>
-                                                <th className="p-2 w-32">Importe</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {lines.map((line) => (
-                                                <tr
-                                                    key={line.key}
-                                                    className="border-b border-main/10"
-                                                >
-                                                    <td className="p-2">
-                                                        <CheckBox
-                                                            value={line.selected}
-                                                            onValueChanged={(e) =>
-                                                                updateLine(line.key, {
-                                                                    selected: Boolean(
-                                                                        e.value
-                                                                    ),
-                                                                })
-                                                            }
-                                                        />
-                                                    </td>
-                                                    <td className="p-2">
-                                                        {line.description}
-                                                    </td>
-                                                    <td className="p-2">
-                                                        <NumberBox
-                                                            value={line.quantity}
-                                                            min={0}
-                                                            onValueChanged={(e) =>
-                                                                updateLine(line.key, {
-                                                                    quantity: Number(
-                                                                        e.value ?? 0
-                                                                    ),
-                                                                })
-                                                            }
-                                                            height={30}
-                                                            stylingMode="filled"
-                                                        />
-                                                    </td>
-                                                    <td className="p-2">
-                                                        <SelectBox
-                                                            dataSource={unitCodes}
-                                                            valueExpr="code"
-                                                            displayExpr="name"
-                                                            value={line.unitCode}
-                                                            onValueChanged={(e) => {
-                                                                if (!e.event) return;
-                                                                updateLine(line.key, {
-                                                                    unitCode:
-                                                                        e.value ||
-                                                                        defaultUnit,
-                                                                });
-                                                            }}
-                                                            width="100%"
-                                                        />
-                                                    </td>
-                                                    <td className="p-2">
-                                                        <NumberBox
-                                                            value={line.unitPrice}
-                                                            min={0}
-                                                            onValueChanged={(e) =>
-                                                                updateLine(line.key, {
-                                                                    unitPrice: Number(
-                                                                        e.value ?? 0
-                                                                    ),
-                                                                })
-                                                            }
-                                                            height={30}
-                                                            stylingMode="filled"
-                                                        />
-                                                    </td>
-                                                    <td className="p-2 font-mono text-xs">
-                                                        {line.lineExtensionAmount.toLocaleString(
-                                                            "es-AR",
-                                                            {
-                                                                minimumFractionDigits: 2,
-                                                                maximumFractionDigits: 2,
-                                                            }
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                            {lines.length === 0 && (
-                                                <tr>
-                                                    <td
-                                                        colSpan={6}
-                                                        className="p-4 text-center text-main/50"
-                                                    >
-                                                        Sin líneas para facturar
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
 
                                 <div className="flex justify-between gap-2 shrink-0 pt-1">
                                     <div>
@@ -958,8 +1027,8 @@ export default function DocumentInvoiceFormModal({
                                                 saving
                                                     ? "Guardando..."
                                                     : mode === "edit"
-                                                      ? "Guardar borrador"
-                                                      : "Crear factura"
+                                                        ? "Guardar borrador"
+                                                        : "Crear factura"
                                             }
                                             type="default"
                                             stylingMode="contained"

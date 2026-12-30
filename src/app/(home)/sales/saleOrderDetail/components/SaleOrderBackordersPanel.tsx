@@ -24,6 +24,8 @@ interface SaleOrderBackordersPanelProps {
     saleOrderId: string;
     lines: IFSaleOrderLine[];
     canModify: boolean;
+    /** Incrementar desde el padre para forzar recarga (p. ej. alta desde líneas). */
+    reloadToken?: number;
 }
 
 const STATE_FILTER_OPTIONS = [{ id: "", name: "Todos los estados" }, ...BACKORDER_STATES];
@@ -39,6 +41,7 @@ export default function SaleOrderBackordersPanel({
     saleOrderId,
     lines,
     canModify,
+    reloadToken = 0,
 }: SaleOrderBackordersPanelProps) {
     const { token, currentCompany } = useAuth();
     const [items, setItems] = useState<IFBackorder[]>([]);
@@ -86,15 +89,15 @@ export default function SaleOrderBackordersPanel({
 
     useEffect(() => {
         void loadBackorders();
-    }, [loadBackorders]);
+    }, [loadBackorders, reloadToken]);
 
     const handleCancel = useCallback(
         async (row: IFBackorder) => {
             if (!token || !isBackorderEditable(row.state)) return;
             const accepted = await confirmDialog({
-                title: "Cancelar backorder",
+                title: "Cancelar pendiente",
                 message: "¿Cerrar este faltante? No revierte preparaciones ya generadas.",
-                confirmText: "Cancelar backorder",
+                confirmText: "Cancelar pendiente",
                 cancelText: "Volver",
             });
             if (!accepted) return;
@@ -104,7 +107,7 @@ export default function SaleOrderBackordersPanel({
                 await loadBackorders();
             } catch (error) {
                 notify(
-                    parseSaleOrderError(error, "No se pudo cancelar el backorder").message,
+                    parseSaleOrderError(error, "No se pudo cancelar el faltante").message,
                     "error",
                     4500
                 );
@@ -127,7 +130,7 @@ export default function SaleOrderBackordersPanel({
             },
             {
                 icon: "trash",
-                hint: "Cancelar backorder",
+                hint: "Cancelar pendiente",
                 onClick: (row: IFBackorder) => void handleCancel(row),
                 visible: (row: IFBackorder) => canModify && isBackorderEditable(row.state),
             },
@@ -206,7 +209,7 @@ export default function SaleOrderBackordersPanel({
         <div className="w-full h-full min-h-0 flex flex-col gap-3 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <p className="text-xs text-main/60">
-                    Faltantes y re-promesas del pedido. La alta manual fusiona con un backorder
+                    Faltantes y re-promesas del pedido. La alta manual fusiona con un pendiente
                     abierto de la misma línea.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +227,7 @@ export default function SaleOrderBackordersPanel({
                     />
                     {canModify && lines.length > 0 && (
                         <Button
-                            text="Nuevo backorder"
+                            text="Registrar pendiente"
                             type="default"
                             stylingMode="contained"
                             onClick={() => {

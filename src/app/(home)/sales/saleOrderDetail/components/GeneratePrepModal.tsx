@@ -144,7 +144,7 @@ export default function GeneratePrepModal({
 
                 <div className="flex flex-col gap-2">
                     <CheckBox
-                        text="Permitir preparación parcial (crea backorder por el faltante)"
+                        text="Permitir preparación parcial (crea pendientes por el faltante)"
                         value={allowPartial}
                         onValueChanged={(e) => setAllowPartial(Boolean(e.value))}
                         disabled={saving}
@@ -152,7 +152,7 @@ export default function GeneratePrepModal({
                     {allowPartial && (
                         <div className="flex flex-col gap-1.5 max-w-xs">
                             <label className="text-xs font-medium text-main/70">
-                                Fecha promesa para el backorder (opcional)
+                                Fecha promesa
                             </label>
                             <DateBox
                                 type="date"

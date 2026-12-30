@@ -71,7 +71,7 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
     }, [token, currentCompany?.id]);
 
     return (
-        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pb-2">
+        <div className="w-full grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-1.5">
             <SelectBox
                 dataSource={[{ id: "", name: "Todos los estados" }, ...DOCUMENT_STATUSES]}
                 valueExpr="id"
@@ -81,8 +81,9 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                     if (!e.event) return;
                     onChange({ status: e.value || undefined });
                 }}
-                placeholder="Todos los estados"
+                placeholder="Estado"
                 searchEnabled={false}
+                height={32}
             />
             <SelectBox
                 dataSource={documentTypes}
@@ -98,9 +99,10 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                                 : Number(e.value),
                     });
                 }}
-                placeholder="Todos los tipos"
+                placeholder="Tipo"
                 searchEnabled
                 showClearButton
+                height={32}
             />
             <SelectBox
                 dataSource={customers}
@@ -111,9 +113,10 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                     if (!e.event) return;
                     onChange({ customerId: e.value || undefined });
                 }}
-                placeholder="Todos los clientes"
+                placeholder="Cliente"
                 searchEnabled
                 showClearButton
+                height={32}
             />
             <TextBox
                 value={filters.supplierId ?? ""}
@@ -126,6 +129,7 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                 placeholder="ID proveedor"
                 showClearButton
                 stylingMode="filled"
+                height={32}
                 className="!rounded-dx"
             />
             <TextBox
@@ -139,6 +143,7 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                 placeholder="N° documento"
                 showClearButton
                 stylingMode="filled"
+                height={32}
                 className="!rounded-dx"
             />
             <TextBox
@@ -149,9 +154,10 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                         dispatchCode: String(e.value ?? "").trim() || undefined,
                     });
                 }}
-                placeholder="Código despacho"
+                placeholder="Despacho"
                 showClearButton
                 stylingMode="filled"
+                height={32}
                 className="!rounded-dx"
             />
             <DateBox
@@ -160,10 +166,11 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                 onValueChanged={(e) =>
                     onChange({ dateFrom: e.value ? toIsoDate(e.value) : undefined })
                 }
-                placeholder="Desde..."
+                placeholder="Desde"
                 displayFormat="dd/MM/yyyy"
                 showClearButton
                 stylingMode="filled"
+                height={32}
                 className="!rounded-dx"
             />
             <DateBox
@@ -172,10 +179,11 @@ export default function DocumentsFilters({ filters, onChange }: DocumentsFilters
                 onValueChanged={(e) =>
                     onChange({ dateTo: e.value ? toIsoDate(e.value, true) : undefined })
                 }
-                placeholder="Hasta..."
+                placeholder="Hasta"
                 displayFormat="dd/MM/yyyy"
                 showClearButton
                 stylingMode="filled"
+                height={32}
                 className="!rounded-dx"
             />
         </div>

@@ -26,6 +26,7 @@ import AdviseFacturasPanel from "./components/AdviseFacturasPanel";
 import ConfirmSaleOrderModal from "./components/ConfirmSaleOrderModal";
 import GeneratePrepModal from "./components/GeneratePrepModal";
 import SaleOrderBackordersPanel from "./components/SaleOrderBackordersPanel";
+import BackorderFormModal from "./components/BackorderFormModal";
 import SaleOrderDetailSearch from "./components/SaleOrderDetailSearch";
 import { getSaleOrderCodeMessage, parseSaleOrderError } from "@repo/erp-services/errors/saleOrders.errors";
 
@@ -50,6 +51,9 @@ const SaleOrderDetailClient = () => {
 
     const [isLineModalOpen, setIsLineModalOpen] = useState(false);
     const [selectedLine, setSelectedLine] = useState<IFSaleOrderLine | null>(null);
+    const [isBackorderModalOpen, setIsBackorderModalOpen] = useState(false);
+    const [backorderLineId, setBackorderLineId] = useState<string | null>(null);
+    const [backordersReloadToken, setBackordersReloadToken] = useState(0);
 
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [isGeneratePrepOpen, setIsGeneratePrepOpen] = useState(false);
@@ -274,7 +278,7 @@ const SaleOrderDetailClient = () => {
             const msg =
                 transfersCount > 0
                     ? result.partial && backordersCount > 0
-                        ? `Preparación parcial generada (${transfersCount} transferencia/s, ${backordersCount} backorder/s)`
+                        ? `Preparación parcial generada (${transfersCount} transferencia/s, ${backordersCount} pendiente/s)`
                         : `Preparación generada (${transfersCount} transferencia/s)`
                     : result.message || "Preparación procesada";
             notify(msg, "success", 3500);
@@ -331,8 +335,17 @@ const SaleOrderDetailClient = () => {
                 onClick: (data: IFSaleOrderLine) => void handleDeleteLine(data),
                 visible: () => canEditPricing,
             },
+            {
+                icon: "warning",
+                hint: "Marcar como faltante",
+                onClick: (data: IFSaleOrderLine) => {
+                    setBackorderLineId(data.id);
+                    setIsBackorderModalOpen(true);
+                },
+                visible: () => canModify,
+            },
         ],
-        [canEditPricing, handleDeleteLine]
+        [canEditPricing, canModify, handleDeleteLine]
     );
 
     const columns: IGenericDataGridColumn[] = useMemo(
@@ -416,7 +429,7 @@ const SaleOrderDetailClient = () => {
                             dataSource={visibleDetail.lines}
                             remoteOperations={false}
                             columns={columns}
-                            actions={canEditPricing ? actions : undefined}
+                            actions={canEditPricing || canModify ? actions : undefined}
                             allowColumnReordering={true}
                             allowColumnResizing={true}
                             showBorders={true}
@@ -485,6 +498,7 @@ const SaleOrderDetailClient = () => {
                         saleOrderId={visibleDetail.id}
                         lines={visibleDetail.lines}
                         canModify={canModify}
+                        reloadToken={backordersReloadToken}
                     />
                 ),
             },
@@ -497,6 +511,7 @@ const SaleOrderDetailClient = () => {
         canModify,
         isDetailLoading,
         loadOrderAndContext,
+        backordersReloadToken,
     ]);
 
     const failedLoadTabs: ITabItem[] = useMemo(() => {
@@ -713,6 +728,19 @@ const SaleOrderDetailClient = () => {
                             onClose={() => setIsLineModalOpen(false)}
                             onHidden={() => setSelectedLine(null)}
                             onSuccess={() => loadOrderAndContext(visibleDetail.id, false)}
+                        />
+
+                        <BackorderFormModal
+                            key={`backorder-line-${backorderLineId ?? "none"}`}
+                            isOpen={isBackorderModalOpen}
+                            mode="create"
+                            lines={visibleDetail.lines}
+                            backorder={null}
+                            initialLineId={backorderLineId}
+                            lineReadOnly
+                            onClose={() => setIsBackorderModalOpen(false)}
+                            onHidden={() => setBackorderLineId(null)}
+                            onSuccess={() => setBackordersReloadToken((n) => n + 1)}
                         />
                     </>
                 ) : null}
