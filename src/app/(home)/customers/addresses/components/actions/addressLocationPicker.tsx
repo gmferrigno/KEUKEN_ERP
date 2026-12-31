@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapCoreProvider, useCreatePath, useMapCore } from "@repo/map-core";
 import { Button } from "@repo/devextreme";
+import { NumberBox } from "devextreme-react/number-box";
 import "@repo/map-core/styles.css";
 
 const DEFAULT_CENTER: [number, number] = [-34.60372, -58.38135];
@@ -28,8 +29,8 @@ const PIN_ICON_URL =
 `.trim());
 
 export type AddressLocationCoords = {
-    lat: number;
-    lng: number;
+    lat: number | null;
+    lng: number | null;
 };
 
 export type AddressLocationChangeOptions = {
@@ -48,6 +49,7 @@ export interface AddressLocationPickerProps {
     height?: number;
     /** Si true, arranca visible. */
     defaultOpen?: boolean;
+    readOnly?: boolean;
 }
 
 function toFiniteNumber(value: unknown): number | null {
@@ -316,6 +318,7 @@ function AddressLocationPickerMap({
  */
 export default function AddressLocationPicker(props: AddressLocationPickerProps) {
     const height = props.height ?? 240;
+    const readOnly = props.readOnly ?? false;
     const [open, setOpen] = useState(props.defaultOpen ?? true);
     const lat = toFiniteNumber(props.latitude);
     const lng = toFiniteNumber(props.longitude);
@@ -338,10 +341,32 @@ export default function AddressLocationPicker(props: AddressLocationPickerProps)
             coords: AddressLocationCoords,
             options?: AddressLocationChangeOptions
         ) => {
-            lastCoordsRef.current = [coords.lat, coords.lng];
+            if (coords.lat !== null && coords.lng !== null) {
+                lastCoordsRef.current = [coords.lat, coords.lng];
+            }
             props.onChange(coords, options);
         },
         [props.onChange]
+    );
+
+    /** Edición manual bajo el mapa: sincroniza form + pin cuando el par está completo. */
+    const handleCoordInput = useCallback(
+        (axis: "lat" | "lng", value: number | null) => {
+            if (readOnly) return;
+            const nextLat =
+                axis === "lat" ? value : lat;
+            const nextLng =
+                axis === "lng" ? value : lng;
+            const coords = {
+                lat: nextLat === null ? null : roundCoord(nextLat),
+                lng: nextLng === null ? null : roundCoord(nextLng),
+            };
+            if (coords.lat !== null && coords.lng !== null) {
+                lastCoordsRef.current = [coords.lat, coords.lng];
+            }
+            props.onChange(coords, { commit: true });
+        },
+        [lat, lng, props.onChange, readOnly]
     );
 
     const toggleOpen = () => {
@@ -389,6 +414,51 @@ export default function AddressLocationPicker(props: AddressLocationPickerProps)
                     </p>
                 </>
             )}
+
+            <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-0.5">
+                    <label className="text-[11px] text-main/60">Latitud</label>
+                    <NumberBox
+                        value={lat ?? undefined}
+                        stylingMode="filled"
+                        showSpinButtons={false}
+                        format="#0.######"
+                        step={0}
+                        readOnly={readOnly}
+                        placeholder="Latitud..."
+                        onValueChanged={(e) => {
+                            if (!e.event) return;
+                            handleCoordInput(
+                                "lat",
+                                e.value == null || e.value === ""
+                                    ? null
+                                    : Number(e.value)
+                            );
+                        }}
+                    />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                    <label className="text-[11px] text-main/60">Longitud</label>
+                    <NumberBox
+                        value={lng ?? undefined}
+                        stylingMode="filled"
+                        showSpinButtons={false}
+                        format="#0.######"
+                        step={0}
+                        readOnly={readOnly}
+                        placeholder="Longitud..."
+                        onValueChanged={(e) => {
+                            if (!e.event) return;
+                            handleCoordInput(
+                                "lng",
+                                e.value == null || e.value === ""
+                                    ? null
+                                    : Number(e.value)
+                            );
+                        }}
+                    />
+                </div>
+            </div>
         </div>
     );
 }

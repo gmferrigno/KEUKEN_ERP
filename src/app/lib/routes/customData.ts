@@ -9,7 +9,7 @@ export interface ICustomDataRoute {
 }
 
 export type TRouteKey =
-    'default' | 'users' | 'me' | 'sales' | 'groups' | 'stock' | 'warehouses' |
+    'default' | 'users' | 'me' | 'sales' | 'stock' | 'warehouses' |
     'products' | 'uoms' | 'categories' | 'providers' | 'keysmanager' | 'refused' |
     'accounting' | 'brands' | 'countries' | 'states' | 'cities' |
     'taxcategories' | 'currencies' | 'currencyrates' | 'paymentmethods' | 'paymentterms' | 'periods' |
@@ -18,7 +18,7 @@ export type TRouteKey =
     'salebillingmodes' | 'uom-categories' | 'sales-channels' | 'price-segments' | 'productdetail' | 'taxes' |
     'serial-numbers' | 'consignments' | 'partners' | 'customers' | 'addresses' |
     'articlehandling' | 'metadata' | 'pricelistdetail' | 'saleorderdetail' | 'documentdetail' | 'system' |
-    'audit' | 'localization' | 'structure' | 'branches' | 'establishments' | 'logisticcenters' | 'audiences' | 'details' | 'mapa' | 'companies' | 'combos' |
+    'audit' | 'recovery' | 'localization' | 'structure' | 'branches' | 'establishments' | 'logisticcenters' | 'audiences' | 'details' | 'mapa' | 'companies' | 'combos' |
     'sysadmin' | 'licenses' | 'firebird' |
     'inbound-receipts' | 'purchase-orders' | 'standard-price-sync' | 'packages' | 'issuance-config' |
     'payment-orders' | 'withholdings' | 'perceptions' | 'collection-receipts' | 'current-accounts';
@@ -50,22 +50,26 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Firebird',
         position: 20
     },
+    recovery: {
+        icon: 'trash',
+        text: 'Papelera y purga',
+        position: 30
+    },
 
 
     structure: {
         icon: 'hierarchy',
         text: 'Jerarquía',
         position: 6,
-        hideMainSubRoute: true
+    },
+    establishments: {
+        icon: 'hierarchy',
+        text: 'Establecimientos',
+        position: 10
     },
     branches: {
         icon: 'home',
         text: 'Sucursales',
-        position: 10
-    },
-    establishments: {
-        icon: 'home',
-        text: 'Establecimientos',
         position: 20
     },
     logisticcenters: {
@@ -84,11 +88,6 @@ export const CustomDataRoutes: TCustomDataRoutes = {
         text: 'Usuarios',
         position: 100,
         parentSubText: 'Listado de Usuarios'
-    },
-    groups: {
-        icon: 'group',
-        text: 'Grupos',
-        position: 110
     },
     me: {
         icon: 'accountbox',

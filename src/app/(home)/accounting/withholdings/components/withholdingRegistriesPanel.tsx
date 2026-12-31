@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Popup, Position, ToolbarItem } from "devextreme-react/popup";
 import { TextArea } from "devextreme-react/text-area";
-import { TextBox } from "devextreme-react/text-box";
 import { DateBox } from "devextreme-react/date-box";
 import {
     Button,
@@ -37,10 +36,7 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
     const { token, currentCompany } = useAuth();
     const gridRef = useRef<any>(null);
     const [authorities, setAuthorities] = useState<IFTaxAuthority[]>([]);
-    const [authorityId, setAuthorityId] = useState<string | undefined>();
-    const [taxIdFilter, setTaxIdFilter] = useState("");
     const [asOf, setAsOf] = useState<Date | null>(null);
-    const [importBatchId, setImportBatchId] = useState("");
     const [refreshVersion, setRefreshVersion] = useState(0);
 
     const [importOpen, setImportOpen] = useState(false);
@@ -86,10 +82,7 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
                     try {
                         const res = await withholdingsService.getRegistries(
                             {
-                                authorityId,
-                                taxId: taxIdFilter.trim() || undefined,
                                 asOf: toIsoDate(asOf) || undefined,
-                                importBatchId: importBatchId.trim() || undefined,
                                 limit: loadOptions.take || 50,
                                 offset: loadOptions.skip || 0,
                             },
@@ -106,15 +99,7 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
                     }
                 },
             }),
-        [
-            token,
-            currentCompany?.id,
-            authorityId,
-            taxIdFilter,
-            asOf,
-            importBatchId,
-            refreshVersion,
-        ]
+        [token, currentCompany?.id, asOf, refreshVersion]
     );
 
     const openDetail = async (id: string) => {
@@ -138,7 +123,7 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
     };
 
     const openImport = () => {
-        setImportAuthorityId(authorityId || "");
+        setImportAuthorityId("");
         setImportFormat("generic_json");
         setPayloadText("");
         setImportOpen(true);
@@ -193,8 +178,6 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
                 4500
             );
             setImportOpen(false);
-            setImportBatchId(result.importBatchId);
-            setAuthorityId(result.authorityId || importAuthorityId);
             bump();
         } catch (error) {
             notify(mapError(error, "No se pudo importar el padrón"), "error", 4000);
@@ -250,36 +233,6 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 p-1">
             <div className="flex flex-wrap items-end gap-2 shrink-0">
-                <div className="flex flex-col gap-1 min-w-[200px]">
-                    <label className="text-xs text-main/60">Autoridad</label>
-                    <SelectBox
-                        dataSource={authorities}
-                        valueExpr="id"
-                        displayExpr={authorityLabel}
-                        searchExpr={["code", "name"]}
-                        value={authorityId ?? null}
-                        onValueChanged={(e) => {
-                            if (!e.event) return;
-                            setAuthorityId(e.value ? String(e.value) : undefined);
-                            bump();
-                        }}
-                        searchEnabled
-                        showClearButton
-                        stylingMode="filled"
-                        dropDownOptions={{
-                            wrapperAttr: { class: "popup-menu-container" },
-                        }}
-                    />
-                </div>
-                <div className="flex flex-col gap-1 min-w-[140px]">
-                    <label className="text-xs text-main/60">CUIT / tax id</label>
-                    <TextBox
-                        value={taxIdFilter}
-                        onValueChanged={(e) => setTaxIdFilter(String(e.value ?? ""))}
-                        onEnterKey={() => bump()}
-                        stylingMode="filled"
-                    />
-                </div>
                 <div className="flex flex-col gap-1 min-w-[140px]">
                     <label className="text-xs text-main/60">Vigencia</label>
                     <DateBox
@@ -294,20 +247,6 @@ export default function WithholdingRegistriesPanel({ canModify }: Props) {
                         showClearButton
                     />
                 </div>
-                <div className="flex flex-col gap-1 min-w-[160px]">
-                    <label className="text-xs text-main/60">Lote import</label>
-                    <TextBox
-                        value={importBatchId}
-                        onValueChanged={(e) => setImportBatchId(String(e.value ?? ""))}
-                        onEnterKey={() => bump()}
-                        stylingMode="filled"
-                    />
-                </div>
-                <Button
-                    text="Buscar"
-                    stylingMode="outlined"
-                    onClick={() => bump()}
-                />
                 {canModify && (
                     <Button
                         text="Importar padrón"

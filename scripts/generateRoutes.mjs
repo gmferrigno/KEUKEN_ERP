@@ -2,8 +2,19 @@
 import fs from 'fs';
 import path from 'path';
 
-// states/cities: redirects al hub Geografía (/localization/countries); no listar en menú
-const IGNORED_ROUTE_KEYS = ['login', 'refused', 'api', '_not-found', 'default', 'states', 'cities'];
+// states/cities → hub Geografía; establishments/branches/logisticcenters → hub Jerarquía
+const IGNORED_ROUTE_KEYS = [
+    'login',
+    'refused',
+    'api',
+    '_not-found',
+    'default',
+    'states',
+    'cities',
+    'establishments',
+    'branches',
+    'logisticcenters',
+];
 
 function getRoutes(dir, parentId = '', currentPath = '') {
     const items = [];

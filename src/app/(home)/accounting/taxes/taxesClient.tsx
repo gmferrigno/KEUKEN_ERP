@@ -10,8 +10,9 @@ import { CheckBox } from 'devextreme-react/check-box';
 import notify from "devextreme/ui/notify";
 import { TAX_USE_LABELS, TAX_AMOUNT_TYPE_LABELS, TAX_SCOPE_LABELS } from "@/app/lib/constants/accounting.constants";
 import { useMemo, useRef, useState } from "react";
-import TaxCreationModal from "./components/actions/taxCreationModal";
-import TaxDetail from "./components/actions/taxDetail";
+import TaxCreationModal, {
+    type TaxModalMode,
+} from "./components/actions/taxCreationModal";
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'taxes-grid' });
 
@@ -19,10 +20,9 @@ const TaxesClient = () => {
     const { token, currentCompany } = useAuth();
     const gridRef = useRef<any>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [modalMode, setModalMode] = useState<TaxModalMode>("create");
     const [selectedTax, setSelectedTax] = useState<IFTax | null>(null);
     const [refreshVersion, setRefreshVersion] = useState(0);
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [detailData, setDetailData] = useState<IFTax | null>(null);
 
     const dataSource = useMemo(() => {
         return new CustomStore({
@@ -175,16 +175,19 @@ const TaxesClient = () => {
                         useIcons: true,
                         onAdd: () => {
                             setSelectedTax(null);
+                            setModalMode("create");
                             setIsModalOpen(true);
                         },
                         onEdit: (data) => {
                             setSelectedTax(data);
+                            setModalMode("edit");
                             setIsModalOpen(true);
                         },
                         onDelete: (e) => handleDeactivateTax(e),
                         onViewDetails: (data) => {
-                            setDetailData(data);
-                            setIsDetailModalOpen(true);
+                            setSelectedTax(data);
+                            setModalMode("view");
+                            setIsModalOpen(true);
                         }
                     }}
                     export={{
@@ -218,22 +221,16 @@ const TaxesClient = () => {
             </div>
             <TaxCreationModal
                 isOpen={isModalOpen}
-                onClose={() => {
-                    setIsModalOpen(false);
+                mode={modalMode}
+                initialData={selectedTax}
+                onClose={() => setIsModalOpen(false)}
+                onHidden={() => {
                     setSelectedTax(null);
+                    setModalMode("create");
                 }}
                 onSuccess={() => {
-                    setRefreshVersion(prev => prev + 1);
+                    setRefreshVersion((prev) => prev + 1);
                 }}
-                initialData={selectedTax}
-            />
-            <TaxDetail
-                isOpen={isDetailModalOpen}
-                onClose={() => {
-                    setIsDetailModalOpen(false);
-                    setDetailData(null);
-                }}
-                data={detailData}
             />
         </div>
     );

@@ -8,8 +8,15 @@ import { createGridStateStorage } from "@/lib/storage/gridStateStorage";
 import CustomStore from "devextreme/data/custom_store";
 import { useMemo, useRef, useState } from "react";
 
+const SKU_CHIP =
+    'px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded font-mono uppercase';
+
 const { customLoad, customSave } = createGridStateStorage({ gridId: 'stock-sum-resume' });
 
+/**
+ * Resumen paginado remoto (level vía toolbar). Sin filterRow/headerFilter:
+ * el BE no recibe esos filtros y se solapan con la UX de columnas.
+ */
 const StockSumResume = () => {
     const gridRef = useRef<any>(null);
     const { token, currentCompany } = useAuth();
@@ -28,21 +35,25 @@ const StockSumResume = () => {
                 };
 
                 try {
-                    const response = await stockService.getStockSummary(searchParams, token, currentCompany?.id);
+                    const response = await stockService.getStockSummary(
+                        searchParams,
+                        token,
+                        currentCompany?.id
+                    );
                     const itemsWithId = response.items.map((item: any, index: number) => ({
                         ...item,
-                        virtualId: `${item.companyId || ''}-${item.warehouseId || ''}-${item.itemId || ''}-${index}`
+                        virtualId: `${item.companyId || ''}-${item.warehouseId || ''}-${item.itemId || ''}-${index}`,
                     }));
 
                     return {
                         data: itemsWithId,
-                        totalCount: response.metadata.totalItems
+                        totalCount: response.metadata.totalItems,
                     };
                 } catch (error) {
                     console.error("Error loading stock summary resume:", error);
                     throw "Error al cargar datos";
                 }
-            }
+            },
         });
     }, [token, currentCompany?.id, level]);
 
@@ -53,9 +64,7 @@ const StockSumResume = () => {
                 caption: "Compañía",
                 defaultWidth: 180,
                 minWidth: 100,
-                allowSorting: true,
-                allowFiltering: true,
-                allowHeaderFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `
                         <div class="flex items-center gap-1.5 text-[11px] leading-tight opacity-90">
@@ -63,8 +72,8 @@ const StockSumResume = () => {
                             <span class="uppercase tracking-tight font-medium">${escapeHtmlValue(options.value ?? '-')}</span>
                         </div>
                     `;
-                }
-            }
+                },
+            },
         ];
 
         if (level === "warehouse") {
@@ -73,9 +82,7 @@ const StockSumResume = () => {
                 caption: "Almacén",
                 defaultWidth: 160,
                 minWidth: 100,
-                allowSorting: true,
-                allowFiltering: true,
-                allowHeaderFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `
                         <div class="flex items-center gap-1.5 text-[11px] leading-tight opacity-90">
@@ -83,7 +90,7 @@ const StockSumResume = () => {
                             <span class="uppercase tracking-tight font-medium">${escapeHtmlValue(options.value ?? '-')}</span>
                         </div>
                     `;
-                }
+                },
             });
         }
 
@@ -94,19 +101,15 @@ const StockSumResume = () => {
                 defaultWidth: 140,
                 minWidth: 50,
                 alignment: "left",
-                allowSorting: true,
-                allowFiltering: true,
-                allowHeaderFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
-                    container.innerHTML = `<span class="px-1.5 py-0 bg-primary-950/40 text-[11px] text-main rounded font-mono uppercase">${escapeHtmlValue(options.value)}</span>`;
-                }
+                    container.innerHTML = `<span class="${SKU_CHIP}">${escapeHtmlValue(options.value)}</span>`;
+                },
             },
             {
                 dataField: "productName",
                 caption: "Producto",
-                allowSorting: true,
-                allowFiltering: true,
-                allowHeaderFiltering: true,
+                allowSorting: false,
                 minWidth: 200,
             },
             {
@@ -114,99 +117,90 @@ const StockSumResume = () => {
                 caption: "U.M.",
                 defaultWidth: 80,
                 alignment: "center",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
             },
             {
                 dataField: "totalQuantity",
                 caption: "Stock Total",
                 defaultWidth: 120,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `<span class="text-[12px] font-semibold">${escapeHtmlValue(options.value ?? 0)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalAvailable",
                 caption: "Disp. Total",
                 defaultWidth: 120,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `<span class="text-[12px] font-semibold text-emerald-400/80">${escapeHtmlValue(options.value ?? 0)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalAvailableGood",
                 caption: "Disp. Buen Estado",
                 defaultWidth: 140,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `<span class="text-[12px] font-semibold text-emerald-400">${escapeHtmlValue(options.value ?? 0)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalReservedQuantity",
                 caption: "Reservado",
                 defaultWidth: 120,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     container.innerHTML = `<span class="text-[12px] font-medium opacity-80">${escapeHtmlValue(options.value ?? 0)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalGood",
                 caption: "Bueno",
                 defaultWidth: 110,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
             },
             {
                 dataField: "totalQuarantine",
                 caption: "Cuarentena",
                 defaultWidth: 110,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     const val = options.value ?? 0;
                     const cls = val > 0 ? 'text-amber-400 font-medium' : 'opacity-40';
                     container.innerHTML = `<span class="text-[12px] ${cls}">${escapeHtmlValue(val)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalScrap",
                 caption: "Scrap",
                 defaultWidth: 100,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     const val = options.value ?? 0;
                     const cls = val > 0 ? 'text-rose-400 font-medium' : 'opacity-40';
                     container.innerHTML = `<span class="text-[12px] ${cls}">${escapeHtmlValue(val)}</span>`;
-                }
+                },
             },
             {
                 dataField: "totalExpiring",
                 caption: "Próx. a Vencer",
                 defaultWidth: 130,
                 alignment: "right",
-                allowSorting: true,
-                allowFiltering: true,
+                allowSorting: false,
                 cellTemplate: (container: HTMLElement, options: any) => {
                     const val = options.value ?? 0;
                     const cls = val > 0 ? 'text-amber-300 font-medium' : 'opacity-40';
                     container.innerHTML = `<span class="text-[12px] ${cls}">${escapeHtmlValue(val)}</span>`;
-                }
+                },
             }
         );
 
@@ -222,44 +216,37 @@ const StockSumResume = () => {
                     columns={columns}
                     gridId="stock-sum-resume"
                     remoteOperations={{
-                        filtering: true,
+                        filtering: false,
                         paging: true,
-                        sorting: true
+                        sorting: false,
                     }}
                     className="custom-grid-styles"
                     keyExpr="virtualId"
                     allowColumnResizing={true}
                     columnResizingMode="nextColumn"
-                    sorting={{ mode: 'multiple' }}
-                    columnDefaults={{ allowFiltering: true, allowHeaderFiltering: true }}
                     width="100%"
                     columnAutoWidth={false}
                     showBorders={true}
-                    filterRow={true}
-                    headerFilter={true}
-                    filterPanel={true}
+                    filterRow={false}
+                    headerFilter={false}
+                    filterPanel={false}
                     stateStoring={{
                         enabled: true,
                         customLoad: customLoad,
                         customSave: customSave,
                     }}
-                    searchPanel={{
-                        visible: false,
-                        width: 240,
-                        placeholder: "Buscar resumen de stock...",
-                        highlightSearchText: true
-                    }}
+                    searchPanel={{ visible: false }}
                     columnChooser={true}
                     paging={{
                         enabled: true,
                         pageSize: 20,
-                        pageSizes: [10, 20, 50, 100]
+                        pageSizes: [10, 20, 50, 100],
                     }}
                     export={{
                         enabled: true,
                         fileName: 'ResumenStock',
                         allowExportSelectedData: true,
-                        formats: ['xlsx']
+                        formats: ['xlsx'],
                     }}
                     showDefaultToolbarItems={true}
                     toolbarItems={[
@@ -279,11 +266,10 @@ const StockSumResume = () => {
                                     }
                                 },
                                 stylingMode: 'outlined',
-                            }
+                            },
                         },
                         { name: 'exportButton', location: 'after' },
                         { name: 'columnChooserButton', location: 'after' },
-                        { name: 'searchPanel', location: 'after' },
                     ]}
                 />
             </div>

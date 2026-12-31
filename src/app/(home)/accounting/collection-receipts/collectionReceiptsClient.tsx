@@ -269,6 +269,7 @@ const CollectionReceiptsClient = () => {
     return (
         <div className="flex flex-col w-full h-full overflow-auto gap-3">
             <GenericSectionCard
+                variant="subtle"
                 title="Alta de recibo"
                 className="shrink-0 !border-variant/20"
                 bodyClassName="flex flex-col gap-3 !border-variant/20"

@@ -1,13 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TextBox } from "devextreme-react/text-box";
-import {
-    Button,
-    SelectBox,
-    GenericDataGrid,
-    IGenericDataGridColumn,
-} from "@repo/devextreme";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { GenericDataGrid, IGenericDataGridColumn } from "@repo/devextreme";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,10 +20,6 @@ export default function WithholdingCertificatesPanel() {
     const gridRef = useRef<any>(null);
     const [authorities, setAuthorities] = useState<IFTaxAuthority[]>([]);
     const [jurisdictions, setJurisdictions] = useState<IFJurisdiction[]>([]);
-    const [authorityId, setAuthorityId] = useState<string | undefined>();
-    const [jurisdictionId, setJurisdictionId] = useState<string | undefined>();
-    const [paymentOrderId, setPaymentOrderId] = useState("");
-    const [refreshVersion, setRefreshVersion] = useState(0);
 
     const countryCode =
         (currentCompany as { countryCode?: string; country_code?: string } | null)
@@ -53,29 +43,15 @@ export default function WithholdingCertificatesPanel() {
         });
     }, [token, currentCompany?.id, countryCode]);
 
-    const authorityLabel = (item: IFTaxAuthority) =>
-        item ? `${item.code} · ${item.name}` : "";
-    const jurisdictionLabel = (item: IFJurisdiction) =>
-        item ? `${item.code} · ${item.name}` : "";
-
-    const bump = useCallback(() => {
-        setRefreshVersion((v) => v + 1);
-        gridRef.current?.refresh?.() ?? gridRef.current?.instance?.()?.refresh?.();
-    }, []);
-
     const dataSource = useMemo(
         () =>
             new CustomStore({
                 key: "id",
                 load: async (loadOptions: any) => {
                     if (!token || !currentCompany?.id) return { data: [], totalCount: 0 };
-                    void refreshVersion;
                     try {
                         const res = await withholdingsService.getCertificates(
                             {
-                                authorityId,
-                                jurisdictionId,
-                                paymentOrderId: paymentOrderId.trim() || undefined,
                                 limit: loadOptions.take || 50,
                                 offset: loadOptions.skip || 0,
                             },
@@ -96,14 +72,7 @@ export default function WithholdingCertificatesPanel() {
                     }
                 },
             }),
-        [
-            token,
-            currentCompany?.id,
-            authorityId,
-            jurisdictionId,
-            paymentOrderId,
-            refreshVersion,
-        ]
+        [token, currentCompany?.id]
     );
 
     const columns: IGenericDataGridColumn[] = useMemo(
@@ -149,67 +118,6 @@ export default function WithholdingCertificatesPanel() {
 
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 p-1">
-            <div className="flex flex-wrap items-end gap-2 shrink-0">
-                <div className="flex flex-col gap-1 min-w-[200px]">
-                    <label className="text-xs text-main/60">Autoridad</label>
-                    <SelectBox
-                        dataSource={authorities}
-                        valueExpr="id"
-                        displayExpr={authorityLabel}
-                        searchExpr={["code", "name"]}
-                        value={authorityId ?? null}
-                        onValueChanged={(e) => {
-                            if (!e.event) return;
-                            setAuthorityId(e.value ? String(e.value) : undefined);
-                            bump();
-                        }}
-                        searchEnabled
-                        showClearButton
-                        stylingMode="filled"
-                        dropDownOptions={{
-                            wrapperAttr: { class: "popup-menu-container" },
-                        }}
-                    />
-                </div>
-                <div className="flex flex-col gap-1 min-w-[200px]">
-                    <label className="text-xs text-main/60">Jurisdicción</label>
-                    <SelectBox
-                        dataSource={jurisdictions}
-                        valueExpr="id"
-                        displayExpr={jurisdictionLabel}
-                        searchExpr={["code", "name"]}
-                        value={jurisdictionId ?? null}
-                        onValueChanged={(e) => {
-                            if (!e.event) return;
-                            setJurisdictionId(e.value ? String(e.value) : undefined);
-                            bump();
-                        }}
-                        searchEnabled
-                        showClearButton
-                        stylingMode="filled"
-                        dropDownOptions={{
-                            wrapperAttr: { class: "popup-menu-container" },
-                        }}
-                    />
-                </div>
-                <div className="flex flex-col gap-1 min-w-[180px]">
-                    <label className="text-xs text-main/60">Orden de pago</label>
-                    <TextBox
-                        value={paymentOrderId}
-                        onValueChanged={(e) =>
-                            setPaymentOrderId(String(e.value ?? ""))
-                        }
-                        onEnterKey={() => bump()}
-                        stylingMode="filled"
-                    />
-                </div>
-                <Button
-                    text="Buscar"
-                    stylingMode="outlined"
-                    onClick={() => bump()}
-                />
-            </div>
-
             <div className="flex-1 min-h-0">
                 <GenericDataGrid
                     ref={gridRef}

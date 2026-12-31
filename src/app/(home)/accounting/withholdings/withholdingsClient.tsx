@@ -5,7 +5,6 @@ import { GenericTabs, type ITabItem } from "@repo/custom-components";
 import { canDo, PERMISSIONS_CONSTANTS } from "@repo/access";
 import { useAuth } from "@/contexts/AuthContext";
 import WithholdingTaxesPanel from "./components/withholdingTaxesPanel";
-import WithholdingPreviewPanel from "./components/withholdingPreviewPanel";
 import WithholdingRegistriesPanel from "./components/withholdingRegistriesPanel";
 import WithholdingExclusionsPanel from "./components/withholdingExclusionsPanel";
 import WithholdingCertificatesPanel from "./components/withholdingCertificatesPanel";
@@ -13,7 +12,7 @@ import WithholdingFilingsPanel from "./components/withholdingFilingsPanel";
 import WithholdingRemittancesPanel from "./components/withholdingRemittancesPanel";
 import CollectionWithholdingFilingsPanel from "./components/collectionWithholdingFilingsPanel";
 import CollectionWithholdingRemittancesPanel from "./components/collectionWithholdingRemittancesPanel";
-import CollectionWithholdingPreviewPanel from "./components/collectionWithholdingPreviewPanel";
+import WithholdingCalculationsPanel from "./components/withholdingCalculationsPanel";
 
 const WithholdingsClient = () => {
     const { permissions, isSuperAdmin } = useAuth();
@@ -65,11 +64,6 @@ const WithholdingsClient = () => {
                 content: <WithholdingRemittancesPanel canModify={canModify} />,
             },
             {
-                id: "preview",
-                label: "Cálculo previo",
-                content: <WithholdingPreviewPanel />,
-            },
-            {
                 id: "collection-filings",
                 label: "Lotes cobro",
                 content: <CollectionWithholdingFilingsPanel canModify={canModify} />,
@@ -82,9 +76,9 @@ const WithholdingsClient = () => {
                 ),
             },
             {
-                id: "collection-preview",
-                label: "Cálculo cobro",
-                content: <CollectionWithholdingPreviewPanel />,
+                id: "calculations",
+                label: "Cálculos",
+                content: <WithholdingCalculationsPanel />,
             },
         ],
         [canModify]

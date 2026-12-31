@@ -21,7 +21,6 @@ export type AddressLocationSectionProps = AddressFormSectionShared & {
     citiesRef: AddressListRef<any>;
     stateEditorRef: AddressEditorRef;
     cityEditorRef: AddressEditorRef;
-    onCoordsChanged: (coords: { lat: number | null; lng: number | null }) => void;
 };
 
 /**
@@ -39,10 +38,13 @@ const AddressLocationSection = ({
     citiesRef,
     stateEditorRef,
     cityEditorRef,
-    onCoordsChanged,
 }: AddressLocationSectionProps) => {
     const streetEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "Calle y número...",
+        }),
         [isView]
     );
 
@@ -145,42 +147,12 @@ const AddressLocationSection = ({
     );
 
     const zipEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "Código postal...",
+        }),
         [isView]
-    );
-
-    const latEditorOptions = useMemo(
-        () => ({
-            showSpinButtons: false,
-            format: "#0.######",
-            step: 0,
-            stylingMode: "filled" as const,
-            readOnly: isView,
-            onValueChanged: (e: any) => {
-                if (isView || !e.event) return;
-                const formLon =
-                    formRef.current?.instance()?.option("formData")?.geoLon ?? null;
-                onCoordsChanged({ lat: e.value ?? null, lng: formLon });
-            },
-        }),
-        [formRef, isView, onCoordsChanged]
-    );
-
-    const lonEditorOptions = useMemo(
-        () => ({
-            showSpinButtons: false,
-            format: "#0.######",
-            step: 0,
-            stylingMode: "filled" as const,
-            readOnly: isView,
-            onValueChanged: (e: any) => {
-                if (isView || !e.event) return;
-                const formLat =
-                    formRef.current?.instance()?.option("formData")?.geoLat ?? null;
-                onCoordsChanged({ lat: formLat, lng: e.value ?? null });
-            },
-        }),
-        [formRef, isView, onCoordsChanged]
     );
 
     return (
@@ -215,18 +187,6 @@ const AddressLocationSection = ({
                 editorType="dxTextBox"
                 label={ADDRESS_FIELD_LABELS.zip}
                 editorOptions={zipEditorOptions}
-            />
-            <Item
-                dataField="geoLat"
-                editorType="dxNumberBox"
-                label={ADDRESS_FIELD_LABELS.geoLat}
-                editorOptions={latEditorOptions}
-            />
-            <Item
-                dataField="geoLon"
-                editorType="dxNumberBox"
-                label={ADDRESS_FIELD_LABELS.geoLon}
-                editorOptions={lonEditorOptions}
             />
         </FormSectionCard>
     );

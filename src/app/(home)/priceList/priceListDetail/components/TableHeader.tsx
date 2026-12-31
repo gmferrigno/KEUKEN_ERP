@@ -169,7 +169,8 @@ export default function TableHeader({
 
     return (
         <GenericSectionCard
-            className="shrink-0 !border-variant/20 !p-2 !gap-1.5"
+            variant="subtle"
+            className="shrink-0 !border-variant/20 !p-0.5 !gap-1.5"
             titleClassName="!text-xs"
             bodyClassName="!p-2 !border-variant/20"
         >
@@ -227,7 +228,7 @@ export default function TableHeader({
                     <>
                         <div className="flex flex-col gap-0.5">
                             <label className="text-[11px] text-main/60 leading-tight">
-                                Qty cotizar
+                                Cantidad a cotizar
                             </label>
                             <NumberBox
                                 value={quoteQty ?? undefined}

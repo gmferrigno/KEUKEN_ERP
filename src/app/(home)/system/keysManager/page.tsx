@@ -169,9 +169,9 @@ const KeysManagerPage = () => {
                                 />
                             ) : (
                                 <div key="no-selection" className="h-full w-full flex flex-col items-center justify-center p-8 text-center animate-fade-in transition-all">
-                                    <div className="w-24 h-24 bg-focus-500/5 rounded-full flex items-center justify-center mb-6 border border-focus-500/10 shadow-sm relative">
-                                        <i className="dx-icon-key !text-5xl !text-focus-500/70 absolute"></i>
-                                        <div className="w-full h-full rounded-full border-2 border-focus-500/10"></div>
+                                    <div className="w-24 h-24 bg-focus-100/5 rounded-full flex items-center justify-center mb-6 border border-focus-500/10 shadow-sm relative">
+                                        <i className="dx-icon-key !text-5xl !text-focus-100/70 absolute"></i>
+                                        <div className="w-full h-full rounded-full border-2 border-focus-100/10"></div>
                                     </div>
                                     <h3 className="text-xl font-semibold mb-2 text-main">Ninguna Clave Seleccionada</h3>
                                     <p className="text-main/60 max-w-sm mx-auto leading-relaxed">

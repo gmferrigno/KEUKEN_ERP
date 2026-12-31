@@ -240,13 +240,6 @@ const AddressModal = forwardRef<AddressModalHandle, AddressModalProps>(function 
         [syncDeliveryAddressRequirement]
     );
 
-    const handleCoordsChanged = useCallback(
-        (coords: { lat: number | null; lng: number | null }) => {
-            setMapCoords(coords);
-        },
-        []
-    );
-
     const customersDataSource = useMemo(() => {
         return new CustomStore({
             key: "id",
@@ -820,15 +813,14 @@ const AddressModal = forwardRef<AddressModalHandle, AddressModalProps>(function 
 
     const handleLocationChange = useCallback(
         (
-            coords: { lat: number; lng: number },
-            options?: { commit?: boolean }
+            coords: { lat: number | null; lng: number | null },
+            _options?: { commit?: boolean }
         ) => {
             const form = formRef.current?.instance();
             form?.updateData("geoLat", coords.lat);
             form?.updateData("geoLon", coords.lng);
-            if (options?.commit !== false) {
-                setMapCoords({ lat: coords.lat, lng: coords.lng });
-            }
+            // Siempre: el footer del mapa vive de mapCoords (también en drag en vivo).
+            setMapCoords({ lat: coords.lat, lng: coords.lng });
         },
         []
     );
@@ -887,7 +879,6 @@ const AddressModal = forwardRef<AddressModalHandle, AddressModalProps>(function 
                             citiesRef={citiesRef}
                             stateEditorRef={stateEditorRef}
                             cityEditorRef={cityEditorRef}
-                            onCoordsChanged={handleCoordsChanged}
                         />
                     </Form>
 
@@ -917,12 +908,13 @@ const AddressModal = forwardRef<AddressModalHandle, AddressModalProps>(function 
                             deletedByName={loadedAddress.deletedByName}
                         />
                     )}
-                    
+
                     <AddressLocationPicker
                         latitude={mapCoords.lat}
                         longitude={mapCoords.lng}
                         onChange={isView ? () => undefined : handleLocationChange}
                         defaultOpen={!isView}
+                        readOnly={isView}
                     />
                 </>
             )}

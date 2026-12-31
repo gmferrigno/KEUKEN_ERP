@@ -262,6 +262,7 @@ const CurrentAccountsClient = () => {
     return (
         <div className="flex flex-col w-full h-full min-h-0 overflow-hidden gap-2">
             <GenericSectionCard
+                variant="subtle"
                 className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
                 bodyClassName="!p-2 !border-variant/20"
             >

@@ -23,9 +23,19 @@ interface BranchModalProps {
     onSuccess: () => void;
     onHidden?: () => void;
     initialData?: IFBranchDetail | null;
+    defaultEstablishmentId?: string | null;
+    defaultLogisticsCenterId?: string | null;
 }
 
-const BranchCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initialData }: BranchModalProps) => {
+const BranchCreationModal = ({
+    isOpen,
+    onClose,
+    onSuccess,
+    onHidden,
+    initialData,
+    defaultEstablishmentId = null,
+    defaultLogisticsCenterId = null,
+}: BranchModalProps) => {
     const [loading, setLoading] = useState(false);
     const formRef = useRef<any>(null);
     const { token, currentCompany, companies } = useAuth();
@@ -66,8 +76,8 @@ const BranchCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initialData
                     code: "",
                     name: "",
                     companyId: currentCompany?.id || "",
-                    establishmentId: null,
-                    logisticsCenterId: null,
+                    establishmentId: defaultEstablishmentId,
+                    logisticsCenterId: defaultLogisticsCenterId,
                     cashRegisterId: null,
                     active: true,
                 };
@@ -85,7 +95,7 @@ const BranchCreationModal = ({ isOpen, onClose, onSuccess, onHidden, initialData
                 }
             }, 0);
         }
-    }, [isOpen, initialData, currentCompany?.id]);
+    }, [isOpen, initialData, currentCompany?.id, defaultEstablishmentId, defaultLogisticsCenterId]);
 
     useEffect(() => {
         if (!isOpen || !token) return;

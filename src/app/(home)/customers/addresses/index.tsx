@@ -17,8 +17,10 @@ import AddressModal, {
 
 const { customLoad, customSave } = createGridStateStorage({ gridId: "customer-addresses-grid" });
 
-const remoteOpsConfig = { paging: true, filtering: false, sorting: false };
+/** Todo local: searchPanel / filterRow / headerFilter / sort / page sobre el dataset cargado. */
+const remoteOpsConfig = false;
 const pagingConfig = { enabled: true, pageSize: 50, pageSizes: [20, 50, 100] };
+const ADDRESSES_FETCH_LIMIT = 500;
 const searchPanelConfig = {
     visible: true,
     width: 350,
@@ -53,7 +55,6 @@ const AddressesClient = () => {
     const [modalMode, setModalMode] = useState<AddressModalMode>("create");
     const [selectedAddress, setSelectedAddress] = useState<IFCustomerAddress | null>(null);
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
-    const [customerFilterId, setCustomerFilterId] = useState<string | null>(null);
     const [refreshVersion, setRefreshVersion] = useState(0);
     const [customerOptions, setCustomerOptions] = useState<{ id: string; label: string }[]>([]);
 
@@ -102,31 +103,40 @@ const AddressesClient = () => {
         (mode: AddressModalMode, address?: IFCustomerAddress | null) => {
             setModalMode(mode);
             setSelectedAddress(address ?? null);
-            setSelectedCustomerId(address?.customerId ?? customerFilterId);
+            setSelectedCustomerId(address?.customerId ?? null);
             setIsModalOpen(true);
         },
-        [customerFilterId]
+        []
     );
+
+    const customerLabelById = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const option of customerOptions) {
+            map.set(option.id, option.label);
+        }
+        return map;
+    }, [customerOptions]);
 
     const dataSource = useMemo(() => {
         return new CustomStore({
             key: "id",
-            load: async (loadOptions) => {
+            load: async () => {
                 if (!currentCompany?.id || !token) {
                     return { data: [], totalCount: 0 };
                 }
 
                 try {
-                    const skip = loadOptions.skip || 0;
-                    const take = loadOptions.take || 50;
-                    const response = await customerAddressesService.getAll(token, currentCompany.id, {
-                        limit: take,
-                        offset: skip,
-                        customerId: customerFilterId,
-                    });
+                    const response = await customerAddressesService.getAll(
+                        token,
+                        currentCompany.id,
+                        {
+                            limit: ADDRESSES_FETCH_LIMIT,
+                            offset: 0,
+                        }
+                    );
                     return {
                         data: response.items,
-                        totalCount: response.metadata.totalItems,
+                        totalCount: response.items.length,
                     };
                 } catch (error) {
                     console.error("Error loading addresses:", error);
@@ -139,7 +149,7 @@ const AddressesClient = () => {
                 }
             },
         });
-    }, [refreshVersion, token, currentCompany?.id, customerFilterId, isRecoveryMode, recoveryVisibility]);
+    }, [refreshVersion, token, currentCompany?.id, isRecoveryMode, recoveryVisibility]);
 
     const handleRowRemoved = async (data: any) => {
         if (!token) return;
@@ -228,9 +238,9 @@ const AddressesClient = () => {
                 dataField: "customerId",
                 caption: "Cliente",
                 allowEditing: false,
-                calculateDisplayValue: (row: IFCustomerAddress) =>
-                    customerOptions.find((c) => c.id === row.customerId)?.label ||
-                    row.customerId,
+                // Cell value = label para que searchPanel / filterRow filtren por nombre, no por UUID.
+                calculateCellValue: (row: IFCustomerAddress) =>
+                    customerLabelById.get(row.customerId) || row.customerId,
             },
             { dataField: "name", caption: "Nombre", allowEditing: false },
             { dataField: "code", caption: "Código PDV", allowEditing: false, width: 120 },
@@ -274,7 +284,7 @@ const AddressesClient = () => {
         }
 
         return cols;
-    }, [customerOptions, isRecoveryMode]);
+    }, [customerLabelById, isRecoveryMode]);
 
     const editingConfig = useMemo(
         () => ({
@@ -286,30 +296,6 @@ const AddressesClient = () => {
             onAdd: () => openModal("create", null),
         }),
         [canModify, isRecoveryMode, openModal]
-    );
-
-    const handleToolbarPreparing = useCallback(
-        (e: any) => {
-            e.toolbarOptions.items.unshift({
-                location: "before",
-                widget: "dxSelectBox",
-                options: {
-                    width: 260,
-                    placeholder: "Filtrar por cliente...",
-                    showClearButton: true,
-                    searchEnabled: true,
-                    dataSource: customerOptions,
-                    valueExpr: "id",
-                    displayExpr: "label",
-                    value: customerFilterId,
-                    onValueChanged: (ev: any) => {
-                        setCustomerFilterId(ev.value || null);
-                        setRefreshVersion((prev) => prev + 1);
-                    },
-                },
-            });
-        },
-        [customerOptions, customerFilterId]
     );
 
     if (loading) {
@@ -352,7 +338,6 @@ const AddressesClient = () => {
                         editing={editingConfig}
                         export={exportConfig}
                         stateStoring={stateStoringConfig}
-                        onToolbarPreparing={handleToolbarPreparing}
                     />
                 </div>
             </div>

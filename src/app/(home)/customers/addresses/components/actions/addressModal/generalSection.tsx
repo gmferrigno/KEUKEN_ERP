@@ -49,12 +49,20 @@ const AddressGeneralSection = ({
     );
 
     const nameEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "Nombre de la dirección...",
+        }),
         [isView]
     );
 
     const codeEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "Código PDV...",
+        }),
         [isView]
     );
 

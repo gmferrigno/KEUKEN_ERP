@@ -330,24 +330,6 @@ export const ROUTES = [
     "routeKey": "structure"
   },
   {
-    "id": "structure/branches",
-    "parentId": "structure",
-    "path": "/structure/branches",
-    "routeKey": "branches"
-  },
-  {
-    "id": "structure/establishments",
-    "parentId": "structure",
-    "path": "/structure/establishments",
-    "routeKey": "establishments"
-  },
-  {
-    "id": "structure/logisticCenters",
-    "parentId": "structure",
-    "path": "/structure/logisticCenters",
-    "routeKey": "logisticcenters"
-  },
-  {
     "id": "sysAdmin",
     "path": "/sysAdmin",
     "routeKey": "sysadmin"
@@ -371,6 +353,12 @@ export const ROUTES = [
     "routeKey": "licenses"
   },
   {
+    "id": "sysAdmin/recovery",
+    "parentId": "sysAdmin",
+    "path": "/sysAdmin/recovery",
+    "routeKey": "recovery"
+  },
+  {
     "id": "system",
     "path": "/system",
     "routeKey": "system"
@@ -391,12 +379,6 @@ export const ROUTES = [
     "id": "users",
     "path": "/users",
     "routeKey": "users"
-  },
-  {
-    "id": "users/groups",
-    "parentId": "users",
-    "path": "/users/groups",
-    "routeKey": "groups"
   },
   {
     "id": "users/me",

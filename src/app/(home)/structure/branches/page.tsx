@@ -1,13 +1,7 @@
-import SectionHeader from "../../components/section/sectionHeader";
-import BranchesClient from "./branchesClient";
+import { redirect } from "next/navigation";
 
 const BranchesPage = () => {
-    return (
-        <div className="flex flex-col w-full h-full gap-y-2 overflow-hidden">
-            <SectionHeader title="Sucursales" />
-            <BranchesClient />
-        </div>
-    );
+    redirect("/structure");
 };
 
 export default BranchesPage;

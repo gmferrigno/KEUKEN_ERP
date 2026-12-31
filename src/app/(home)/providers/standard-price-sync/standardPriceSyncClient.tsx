@@ -156,11 +156,9 @@ const StandardPriceSyncClient = () => {
 
     return (
         <div className="flex flex-col w-full h-full overflow-auto gap-3">
-            <GenericSectionCard
-                title="Origen del costo estándar"
-                className="shrink-0 !border-variant/20"
-                bodyClassName="flex flex-col gap-3 !border-variant/20"
-            >
+            <GenericSectionCard variant="subtle" className="shrink-0">
+                <div className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-main m-0">Origen del costo estándar</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <div className="flex flex-col gap-1">
                         <label className="text-xs text-main/60">Modo</label>
@@ -217,13 +215,12 @@ const StandardPriceSyncClient = () => {
                         className="!bg-focus-300 !text-variant"
                     />
                 </div>
+                </div>
             </GenericSectionCard>
 
-            <GenericSectionCard
-                title="Ejecutar sincronización"
-                className="shrink-0 !border-variant/20"
-                bodyClassName="flex flex-col gap-3 !border-variant/20"
-            >
+            <GenericSectionCard variant="subtle" className="shrink-0">
+                <div className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-main m-0">Ejecutar sincronización</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <div className="flex flex-col gap-1">
                         <label className="text-xs text-main/60">Producto</label>
@@ -287,7 +284,7 @@ const StandardPriceSyncClient = () => {
                 </div>
 
                 {result && (
-                    <div className="border-t border-variant/20 pt-3 flex flex-col gap-2">
+                    <div className="border-t border-main/10 pt-3 flex flex-col gap-2">
                         <p className="text-[11px] text-main/60 m-0">
                             {result.dryRun ? "Simulación" : "Resultado"} · {result.mode} ·{" "}
                             {result.agg}
@@ -296,7 +293,7 @@ const StandardPriceSyncClient = () => {
                             {COUNTERS.map((c) => (
                                 <div
                                     key={c.key}
-                                    className="rounded-dx border border-variant/20 bg-primary-0 px-2.5 py-2"
+                                    className="rounded-dx border border-main/10 bg-primary-950/40 px-2.5 py-2"
                                 >
                                     <div className="text-[11px] text-main/60">{c.label}</div>
                                     <div className="text-base font-semibold text-main tabular-nums">
@@ -315,6 +312,7 @@ const StandardPriceSyncClient = () => {
                         )}
                     </div>
                 )}
+                </div>
             </GenericSectionCard>
         </div>
     );

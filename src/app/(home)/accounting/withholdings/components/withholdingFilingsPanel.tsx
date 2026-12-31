@@ -37,7 +37,6 @@ export default function WithholdingFilingsPanel({ canModify }: Props) {
     const { token, currentCompany } = useAuth();
     const gridRef = useRef<any>(null);
     const [authorities, setAuthorities] = useState<IFTaxAuthority[]>([]);
-    const [authorityId, setAuthorityId] = useState<string | undefined>();
     const [refreshVersion, setRefreshVersion] = useState(0);
 
     const [createOpen, setCreateOpen] = useState(false);
@@ -85,7 +84,6 @@ export default function WithholdingFilingsPanel({ canModify }: Props) {
                     try {
                         const res = await withholdingsService.getFilings(
                             {
-                                authorityId,
                                 limit: loadOptions.take || 50,
                                 offset: loadOptions.skip || 0,
                             },
@@ -102,15 +100,14 @@ export default function WithholdingFilingsPanel({ canModify }: Props) {
                     }
                 },
             }),
-        [token, currentCompany?.id, authorityId, refreshVersion]
+        [token, currentCompany?.id, refreshVersion]
     );
 
     const openCreate = () => {
-        setFormAuthorityId(authorityId || "");
+        setFormAuthorityId("");
         setFormDateFrom(null);
         setFormDateTo(null);
-        const auth = authorities.find((a) => a.id === (authorityId || ""));
-        setFormAdapterKey(auth?.filingAdapterKey || null);
+        setFormAdapterKey(null);
         setCreateOpen(true);
     };
 
@@ -225,31 +222,6 @@ export default function WithholdingFilingsPanel({ canModify }: Props) {
 
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 p-1">
-            <div className="flex flex-wrap items-end gap-2 shrink-0">
-                <div className="flex flex-col gap-1 min-w-[200px]">
-                    <label className="text-xs text-main/60">Autoridad</label>
-                    <SelectBox
-                        dataSource={authorities}
-                        valueExpr="id"
-                        displayExpr={authorityLabel}
-                        searchExpr={["code", "name"]}
-                        value={authorityId ?? null}
-                        onValueChanged={(e) => {
-                            if (!e.event) return;
-                            setAuthorityId(e.value ? String(e.value) : undefined);
-                            bump();
-                        }}
-                        searchEnabled
-                        showClearButton
-                        stylingMode="filled"
-                        dropDownOptions={{
-                            wrapperAttr: { class: "popup-menu-container" },
-                        }}
-                    />
-                </div>
-                <Button text="Buscar" stylingMode="outlined" onClick={() => bump()} />
-            </div>
-
             <div className="flex-1 min-h-0">
                 <GenericDataGrid
                     ref={gridRef}

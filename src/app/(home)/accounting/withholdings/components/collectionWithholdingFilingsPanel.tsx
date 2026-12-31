@@ -232,10 +232,6 @@ export default function CollectionWithholdingFilingsPanel({ canModify }: Props) 
 
     return (
         <div className="flex flex-col w-full h-full min-h-0 gap-2 p-1">
-            <div className="flex flex-wrap items-end gap-2 shrink-0">
-                <Button text="Actualizar" stylingMode="outlined" onClick={() => bump()} />
-            </div>
-
             <div className="flex-1 min-h-0">
                 <GenericDataGrid
                     ref={gridRef}

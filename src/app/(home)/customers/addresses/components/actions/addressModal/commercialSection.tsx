@@ -67,12 +67,20 @@ const AddressCommercialSection = ({
     );
 
     const accountEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "ID de cuenta corriente...",
+        }),
         [isView]
     );
 
     const creditEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "Límite de crédito...",
+        }),
         [isView]
     );
 
@@ -107,7 +115,11 @@ const AddressCommercialSection = ({
     );
 
     const salesChannelEditorOptions = useMemo(
-        () => ({ stylingMode: "filled" as const, readOnly: isView }),
+        () => ({
+            stylingMode: "filled" as const,
+            readOnly: isView,
+            placeholder: "ID de canal de venta...",
+        }),
         [isView]
     );
 

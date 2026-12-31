@@ -204,8 +204,9 @@ const IssuanceConfigClient = () => {
     const sourceHint = [config.source, config.scope].filter(Boolean).join(" · ");
 
     return (
-        <div className="flex flex-col w-full h-full overflow-auto gap-3 p-1">
+        <div className="flex flex-col w-full h-full overflow-auto gap-3">
             <GenericSectionCard
+                variant="subtle"
                 title="Configuración de emisión"
                 subtitle={sourceHint ? `Vigente: ${sourceHint}` : undefined}
                 headerRight={
@@ -390,12 +391,13 @@ const IssuanceConfigClient = () => {
             </GenericSectionCard>
 
             <GenericSectionCard
+                variant="subtle"
                 title="Reglas de tope fiscal"
                 subtitle="Según condición IVA del cliente"
                 className="shrink-0 !border-variant/20 !p-2 !gap-1.5"
                 bodyClassName="flex flex-col gap-2 !p-2 !border-variant/20"
             >
-                <div className="max-h-36 overflow-auto rounded-dx border border-variant/20 bg-primary-0/40 px-2 py-1.5">
+                <div className="max-h-36 overflow-auto rounded-dx border border-variant/20 bg-primary-0/40 px-2 py-1 my-1.5">
                     {rules.length === 0 ? (
                         <p className="text-xs text-main/50 m-0">Sin reglas</p>
                     ) : (

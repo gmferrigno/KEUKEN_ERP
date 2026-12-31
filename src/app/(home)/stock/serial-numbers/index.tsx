@@ -8,8 +8,7 @@ import { canDo } from "@repo/access";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
-import { GenericSectionCard } from "@repo/custom-components";
-import { GenericDataGrid, IGenericDataGridColumn, SelectBox } from '@repo/devextreme';
+import { GenericDataGrid, GenericSelectBox, IGenericDataGridColumn } from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import CustomStore from "devextreme/data/custom_store";
 import notify from "devextreme/ui/notify";
@@ -228,34 +227,27 @@ const SerialNumbersClient = () => {
 
   return (
     <div className="flex flex-col w-full h-full min-h-0 gap-2 overflow-hidden font-sans">
-      <GenericSectionCard
-        className="shrink-0 !border-variant/20 !p-1 !gap-1.5"
-        bodyClassName="!p-2 !border-variant/20"
-      >
-        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-x-2 gap-y-1.5">
-          <div className="flex flex-col gap-0.5 col-span-2 md:col-span-3 xl:col-span-4">
-            <label className="text-[11px] text-main/60 leading-tight">Artículo</label>
-            <SelectBox
-              dataSource={items}
-              valueExpr="id"
-              displayExpr="label"
-              value={selectedItemId}
-              onValueChanged={(e) => {
-                if (!e.event) return;
-                setSelectedItemId(e.value || null);
-              }}
-              placeholder="Buscar..."
-              searchEnabled
-              showClearButton
-              stylingMode="filled"
-              dropDownOptions={{
-                wrapperAttr: { class: "popup-menu-container" },
-              }}
-              width="100%"
-            />
-          </div>
-        </div>
-      </GenericSectionCard>
+      <div className="w-full shrink-0">
+        <GenericSelectBox
+          variant="header"
+          dataSource={items}
+          valueExpr="id"
+          displayExpr="label"
+          value={selectedItemId}
+          onValueChanged={(e) => {
+            if (!e.event) return;
+            setSelectedItemId(e.value || null);
+          }}
+          placeholder="Buscar artículo..."
+          searchEnabled
+          showClearButton
+          stylingMode="filled"
+          dropDownOptions={{
+            wrapperAttr: { class: "popup-menu-container" },
+          }}
+          width="100%"
+        />
+      </div>
 
       <div className="flex-1 min-h-0 flex flex-col">
         {selectedItemId ? (

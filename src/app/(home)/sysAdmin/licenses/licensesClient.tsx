@@ -3,6 +3,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Form, { GroupItem, SimpleItem, Label } from 'devextreme-react/form';
 import { Switch } from 'devextreme-react/switch';
+import {
+    GenericCardSkeleton,
+    GenericEmpty,
+    GenericSectionCard,
+    GenericSkeletonRows,
+} from '@repo/custom-components';
 import { Button, GenericSelectBox } from '@repo/devextreme';
 import { custom } from 'devextreme/ui/dialog';
 import notify from 'devextreme/ui/notify';
@@ -27,23 +33,12 @@ import { canDo, LICENSE_PLANS } from '@repo/access';
 import PERMISSIONS_CONSTANTS from '@repo/access';
 import { useAuth } from '@/contexts/AuthContext';
 import SectionHeader from '../../components/section/sectionHeader';
-import {
-    SysAdminEmptyState,
-    SysAdminLoadingState,
-    SysAdminMetaField,
-    SysAdminMetaGrid,
-    SysAdminPanel,
-    SysAdminPanelBody,
-    SysAdminPanelFooter,
-    SysAdminPanelHeader,
-    SysAdminToolbar,
-} from '../components/sysAdminChrome';
 import { useCompaniesList } from '../components/useCompaniesList';
 import { useCompanyQueryParam } from '../components/useCompanyQueryParam';
+import CompanyLicensesTable from './components/companyLicensesTable';
 import LicenseBadges from './components/licenseBadges';
 import {
     LICENSE_STATUS_LABELS,
-    LICENSE_WARNING_LABELS,
     PRODUCT_MODULES,
     QUOTA_CODES,
 } from '../lib/constants';
@@ -421,174 +416,142 @@ function LicensesClientInner() {
         <div className="flex flex-col w-full h-full gap-y-3 overflow-hidden">
             <SectionHeader title="SysAdmin · Licencias" />
 
-            <SysAdminToolbar>
-                <div className="flex flex-col gap-1.5 w-full">
-                    <label className="text-[11px] uppercase tracking-wide text-main/50">Compañía</label>
-                    <GenericSelectBox
-                        dataSource={companies}
-                        value={companyId ?? undefined}
-                        displayExpr="name"
-                        valueExpr="id"
-                        searchExpr={['name', 'taxId']}
-                        placeholder={loadingCompanies ? 'Cargando compañías…' : 'Seleccionar compañía'}
-                        disabled={loadingCompanies}
-                        deferRendering={false}
-                        width="100%"
-                        onValueChanged={(e) => {
-                            if (!e.event) return;
-                            const next = e.value == null || e.value === '' ? null : String(e.value);
-                            if (next === (companyId ?? null)) return;
-                            setCompanyId(next);
-                        }}
-                    />
-                    {companyId && !loadingLicense ? (
-                        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1.5">
-                            <LicenseBadges license={license} />
-                            {showMdmSwitch ? (
-                                <div
-                                    className={`inline-flex items-center gap-2 ${togglingMdm ? 'opacity-60' : ''}`}
-                                    title={
-                                        companyIsMdm
-                                            ? 'Desactivar Catálogo Maestro'
-                                            : 'Activar Catálogo Maestro'
-                                    }
-                                >
-                                    {togglingMdm ? (
-                                        <i className="dx-icon dx-icon-refresh animate-spin text-focus-500 text-sm" />
-                                    ) : null}
-                                    <span className="text-xs text-main/70 select-none whitespace-nowrap">
-                                        Catálogo Maestro
-                                    </span>
-                                    <Switch
-                                        value={companyIsMdm}
-                                        switchedOnText=""
-                                        switchedOffText=""
-                                        onValueChanged={(e) => {
-                                            if (!e.event) return;
-                                            if (e.value === companyIsMdm) return;
-                                            if (isTogglingMdmRef.current) return;
-                                            void handleToggleCompanyMdm(Boolean(e.value));
-                                        }}
-                                        readOnly={togglingMdm || saving}
-                                        disabled={togglingMdm || saving}
-                                    />
-                                </div>
-                            ) : null}
-                        </div>
-                    ) : null}
-                </div>
-            </SysAdminToolbar>
+            <GenericSectionCard
+                variant="subtle"
+                title="Compañía"
+                className="w-full shrink-0"
+                bodyClassName="flex flex-col gap-2"
+            >
+                <GenericSelectBox
+                    dataSource={companies}
+                    value={companyId ?? undefined}
+                    displayExpr="name"
+                    valueExpr="id"
+                    searchExpr={['name', 'taxId']}
+                    placeholder={loadingCompanies ? 'Cargando compañías…' : 'Seleccionar compañía'}
+                    disabled={loadingCompanies}
+                    deferRendering={false}
+                    width="100%"
+                    onValueChanged={(e) => {
+                        if (!e.event) return;
+                        const next = e.value == null || e.value === '' ? null : String(e.value);
+                        if (next === (companyId ?? null)) return;
+                        setCompanyId(next);
+                    }}
+                />
+                {companyId && !loadingLicense ? (
+                    <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1.5">
+                        <LicenseBadges license={license} />
+                        {showMdmSwitch ? (
+                            <div
+                                className={`inline-flex items-center gap-2 ${togglingMdm ? 'opacity-60' : ''}`}
+                                title={
+                                    companyIsMdm
+                                        ? 'Desactivar Catálogo Maestro'
+                                        : 'Activar Catálogo Maestro'
+                                }
+                            >
+                                {togglingMdm ? (
+                                    <i className="dx-icon dx-icon-refresh animate-spin text-focus-500 text-sm" />
+                                ) : null}
+                                <span className="text-xs text-main/70 select-none whitespace-nowrap">
+                                    Catálogo Maestro
+                                </span>
+                                <Switch
+                                    value={companyIsMdm}
+                                    switchedOnText=""
+                                    switchedOffText=""
+                                    onValueChanged={(e) => {
+                                        if (!e.event) return;
+                                        if (e.value === companyIsMdm) return;
+                                        if (isTogglingMdmRef.current) return;
+                                        void handleToggleCompanyMdm(Boolean(e.value));
+                                    }}
+                                    readOnly={togglingMdm || saving}
+                                    disabled={togglingMdm || saving}
+                                />
+                            </div>
+                        ) : null}
+                    </div>
+                ) : null}
+            </GenericSectionCard>
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain w-full">
                 <div className="flex flex-col gap-3 w-full">
                     {!companyId ? (
-                        <SysAdminPanel className="w-full min-h-[280px] shrink-0">
-                            <SysAdminPanelHeader
-                                title="Licencias por compañía"
-                                description="Seleccioná una fila para ver el detalle o usá el selector de arriba."
-                            />
-                            <SysAdminPanelBody>
+                        <GenericSectionCard
+                            variant="subtle"
+                            title="Licencias por compañía"
+                            subtitle="Seleccioná una fila para ver el detalle o usá el selector de arriba."
+                            className="w-full min-h-[280px] shrink-0"
+                            bodyClassName="flex flex-col gap-3"
+                        >
                                 {loadingCompanies || loadingLicenseRows ? (
-                                    <SysAdminLoadingState label="Cargando licencias…" />
+                                    <GenericSkeletonRows rows={5} />
                                 ) : licenseRows.length === 0 ? (
-                                    <SysAdminEmptyState
-                                        icon="key"
+                                    <GenericEmpty
+                                        icon="dx-icon-key"
                                         title="Sin compañías"
                                         description="No hay compañías disponibles para consultar licencias."
                                     />
                                 ) : (
-                                    <div className="overflow-x-auto rounded-dx border border-main/10">
-                                        <table className="w-full text-sm text-left">
-                                            <thead className="bg-primary-500/40 text-[11px] uppercase tracking-wide text-main/50">
-                                                <tr>
-                                                    <th className="px-3 py-2 font-medium">Compañía</th>
-                                                    <th className="px-3 py-2 font-medium">Plan</th>
-                                                    <th className="px-3 py-2 font-medium">Estado</th>
-                                                    <th className="px-3 py-2 font-medium">Alerta</th>
-                                                    <th className="px-3 py-2 font-medium">Catálogo</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {licenseRows.map((row) => {
-                                                    const lic = row.license;
-                                                    return (
-                                                        <tr
-                                                            key={row.companyId}
-                                                            className="border-t border-main/10 hover:bg-primary-500/20 cursor-pointer transition-colors"
-                                                            onClick={() => setCompanyId(row.companyId)}
-                                                        >
-                                                            <td className="px-3 py-2 text-main font-medium">
-                                                                {row.companyName}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-main/80">
-                                                                {planLabel(lic?.plan)}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-main/80">
-                                                                {lic
-                                                                    ? LICENSE_STATUS_LABELS[lic.status] ||
-                                                                      lic.status
-                                                                    : 'Sin licencia'}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-main/80">
-                                                                {lic?.warning
-                                                                    ? LICENSE_WARNING_LABELS[lic.warning] ||
-                                                                      lic.warning
-                                                                    : '—'}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-main/80 font-mono text-xs">
-                                                                {lic?.catalogVersion ?? '—'}
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                    <CompanyLicensesTable
+                                        rows={licenseRows}
+                                        onSelectCompany={setCompanyId}
+                                    />
                                 )}
-                            </SysAdminPanelBody>
-                        </SysAdminPanel>
+                        </GenericSectionCard>
                     ) : loadingLicense ? (
-                        <SysAdminPanel className="w-full min-h-[200px] shrink-0">
-                            <SysAdminLoadingState label="Cargando licencia…" />
-                        </SysAdminPanel>
+                        <GenericCardSkeleton title="Cargando licencia…" rows={5} className="w-full" />
                     ) : (
                         <>
                             {license ? (
-                                <SysAdminPanel className="w-full shrink-0">
-                                    <SysAdminPanelHeader
-                                        title={`Licencia · ${companyTitle}`}
-                                        description={`Plan ${planLabel(license.plan)} · catálogo ${license.catalogVersion || '—'}`}
-                                    />
-                                    <SysAdminPanelBody>
-                                        <SysAdminMetaGrid>
-                                            <SysAdminMetaField label="Plan">
-                                                {planLabel(license.plan)}
-                                            </SysAdminMetaField>
-                                            <SysAdminMetaField label="Estado">
-                                                {LICENSE_STATUS_LABELS[license.status] || license.status}
-                                            </SysAdminMetaField>
-                                            <SysAdminMetaField label="Vigencia" className="md:col-span-2">
-                                                {formatValidityRange(license.validFrom, license.validUntil)}
-                                                <span className="text-main/50">
-                                                    {' '}
-                                                    · {license.graceDays} días de gracia
-                                                </span>
-                                            </SysAdminMetaField>
-                                            <SysAdminMetaField label="Módulos">
-                                                {license.lockout || license.modulesEffective.length === 0
-                                                    ? '—'
-                                                    : license.modulesEffective.join(', ')}
-                                            </SysAdminMetaField>
-                                            <SysAdminMetaField label="Cuotas">
-                                                {Object.keys(license.quotasEffective || {}).length === 0
-                                                    ? '—'
-                                                    : Object.entries(license.quotasEffective)
-                                                          .map(([k, v]) => `${k}: ${v === null ? '∞' : v}`)
-                                                          .join(' · ')}
-                                            </SysAdminMetaField>
-                                        </SysAdminMetaGrid>
-                                    </SysAdminPanelBody>
-                                    <SysAdminPanelFooter>
+                                <GenericSectionCard
+                                    variant="subtle"
+                                    title={`Licencia · ${companyTitle}`}
+                                    subtitle={`Plan ${planLabel(license.plan)} · catálogo ${license.catalogVersion || '—'}`}
+                                    className="w-full shrink-0"
+                                    bodyClassName="flex flex-col gap-3"
+                                >
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div className="rounded-dx bg-primary-950/40 border border-main/5 px-3 py-2">
+                                                <span className="block text-[11px] uppercase tracking-wide text-main/45 mb-1">Plan</span>
+                                                <div className="text-sm text-main">{planLabel(license.plan)}</div>
+                                            </div>
+                                            <div className="rounded-dx bg-primary-950/40 border border-main/5 px-3 py-2">
+                                                <span className="block text-[11px] uppercase tracking-wide text-main/45 mb-1">Estado</span>
+                                                <div className="text-sm text-main">{LICENSE_STATUS_LABELS[license.status] || license.status}</div>
+                                            </div>
+                                            <div className="rounded-dx bg-primary-950/40 border border-main/5 px-3 py-2 md:col-span-2">
+                                                <span className="block text-[11px] uppercase tracking-wide text-main/45 mb-1">Vigencia</span>
+                                                <div className="text-sm text-main">
+                                                    {formatValidityRange(license.validFrom, license.validUntil)}
+                                                    <span className="text-main/50">
+                                                        {' '}
+                                                        · {license.graceDays} días de gracia
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="rounded-dx bg-primary-950/40 border border-main/5 px-3 py-2">
+                                                <span className="block text-[11px] uppercase tracking-wide text-main/45 mb-1">Módulos</span>
+                                                <div className="text-sm text-main">
+                                                    {license.lockout || license.modulesEffective.length === 0
+                                                        ? '—'
+                                                        : license.modulesEffective.join(', ')}
+                                                </div>
+                                            </div>
+                                            <div className="rounded-dx bg-primary-950/40 border border-main/5 px-3 py-2">
+                                                <span className="block text-[11px] uppercase tracking-wide text-main/45 mb-1">Cuotas</span>
+                                                <div className="text-sm text-main">
+                                                    {Object.keys(license.quotasEffective || {}).length === 0
+                                                        ? '—'
+                                                        : Object.entries(license.quotasEffective)
+                                                              .map(([k, v]) => `${k}: ${v === null ? '∞' : v}`)
+                                                              .join(' · ')}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-main/10">
                                         {license.status !== 'revoked' ? (
                                             <Button
                                                 text="Reemplazar licencia"
@@ -604,17 +567,18 @@ function LicensesClientInner() {
                                             disabled={!canRevoke || saving}
                                             onClick={() => void handleRevoke()}
                                         />
-                                    </SysAdminPanelFooter>
-                                </SysAdminPanel>
+                                        </div>
+                                </GenericSectionCard>
                             ) : null}
 
                             {canPatchValidity && !showPutForm ? (
-                                <SysAdminPanel className="w-full shrink-0">
-                                    <SysAdminPanelHeader
-                                        title="Vigencia"
-                                        description="Ajustá fechas y días de gracia sin reemplazar el plan."
-                                    />
-                                    <SysAdminPanelBody>
+                                <GenericSectionCard
+                                    variant="subtle"
+                                    title="Vigencia"
+                                    subtitle="Ajustá fechas y días de gracia sin reemplazar el plan."
+                                    className="w-full shrink-0"
+                                    bodyClassName="flex flex-col gap-3"
+                                >
                                         <Form
                                             ref={validityFormRef}
                                             formData={validityData}
@@ -661,47 +625,46 @@ function LicensesClientInner() {
                                                 <Label text="Días de gracia" />
                                             </SimpleItem>
                                         </Form>
-                                    </SysAdminPanelBody>
-                                    <SysAdminPanelFooter>
+                                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-main/10">
                                         <Button
                                             text="Guardar vigencia"
                                             type="default"
                                             disabled={!canModify || saving}
                                             onClick={() => void handlePatchValidity()}
                                         />
-                                    </SysAdminPanelFooter>
-                                </SysAdminPanel>
+                                        </div>
+                                </GenericSectionCard>
                             ) : null}
 
                             {!license && !showAssignForm ? (
-                                <SysAdminPanel className="w-full min-h-[280px] shrink-0">
-                                    <SysAdminEmptyState
-                                        icon="lock"
-                                        title="Sin licencia"
-                                        description={`${companyTitle} no tiene licencia asignada. Sin ella, el acceso queda bloqueado.`}
-                                        action={
-                                            canModify ? (
-                                                <Button
-                                                    text="Asignar licencia"
-                                                    type="default"
-                                                    onClick={() => {
-                                                        setFormData(emptyForm());
-                                                        setShowAssignForm(true);
-                                                    }}
-                                                />
-                                            ) : null
-                                        }
-                                    />
-                                </SysAdminPanel>
+                                <GenericEmpty
+                                    icon="dx-icon-lock"
+                                    title="Sin licencia"
+                                    description={`${companyTitle} no tiene licencia asignada. Sin ella, el acceso queda bloqueado.`}
+                                    className="min-h-[280px]"
+                                    action={
+                                        canModify ? (
+                                            <Button
+                                                text="Asignar licencia"
+                                                type="default"
+                                                onClick={() => {
+                                                    setFormData(emptyForm());
+                                                    setShowAssignForm(true);
+                                                }}
+                                            />
+                                        ) : null
+                                    }
+                                />
                             ) : null}
 
                             {showPutForm ? (
-                                <SysAdminPanel className="w-full shrink-0">
-                                    <SysAdminPanelHeader
-                                        title={license ? 'Reemplazar licencia' : 'Asignar licencia'}
-                                        description={`Definí plan, vigencia y overrides para ${companyTitle}.`}
-                                    />
-                                    <SysAdminPanelBody>
+                                <GenericSectionCard
+                                    variant="subtle"
+                                    title={license ? 'Reemplazar licencia' : 'Asignar licencia'}
+                                    subtitle={`Definí plan, vigencia y overrides para ${companyTitle}.`}
+                                    className="w-full shrink-0"
+                                    bodyClassName="flex flex-col gap-3"
+                                >
                                         <Form
                                             ref={formRef}
                                             formData={formData}
@@ -834,8 +797,7 @@ function LicensesClientInner() {
                                                 ))}
                                             </GroupItem>
                                         </Form>
-                                    </SysAdminPanelBody>
-                                    <SysAdminPanelFooter>
+                                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-main/10">
                                         {license && license.status !== 'revoked' ? (
                                             <Button
                                                 text="Cancelar"
@@ -853,8 +815,8 @@ function LicensesClientInner() {
                                             disabled={!canModify || saving}
                                             onClick={() => void handleSavePut()}
                                         />
-                                    </SysAdminPanelFooter>
-                                </SysAdminPanel>
+                                        </div>
+                                </GenericSectionCard>
                             ) : null}
                         </>
                     )}
@@ -866,7 +828,7 @@ function LicensesClientInner() {
 
 export default function LicensesClient() {
     return (
-        <Suspense fallback={<SysAdminLoadingState label="Cargando…" />}>
+        <Suspense fallback={<GenericCardSkeleton title="Cargando…" rows={4} />}>
             <LicensesClientInner />
         </Suspense>
     );

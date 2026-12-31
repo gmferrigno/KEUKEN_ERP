@@ -1,7 +1,11 @@
 ﻿'use client';
 
 import { canDo } from "@repo/access";
-import { GenericDataGrid, IGenericDataGridColumn } from '@repo/devextreme';
+import {
+    confirmDelete,
+    GenericDataGrid,
+    IGenericDataGridColumn,
+} from '@repo/devextreme';
 import GenericEmpty from "@/components/GenericEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -66,7 +70,16 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
     const [editedItemsPagesMap, setEditedItemsPagesMap] = useState<Record<string, number>>({});
     const [loadedLeafItems, setLoadedLeafItems] = useState<Array<{ itemId: string; price: number }>>([]);
 
-    const [initialModalData, setInitialModalData] = useState<{ productId: string; priceTarget: number } | undefined>(undefined);
+    const [initialModalData, setInitialModalData] = useState<
+        | {
+              productId: string;
+              productLabel?: string;
+              productCode?: string;
+              priceTarget: number;
+              occupiedItemIds?: string[];
+          }
+        | undefined
+    >(undefined);
 
     const modifiedPages = useMemo(() => {
         const uniquePageIndexes = Array.from(new Set(Object.values(editedItemsPagesMap)));
@@ -94,6 +107,59 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
         setRefreshVersion(prev => prev + 1);
     }, []);
 
+    /** Elimina regla específica de ítem (DELETE pricelist-items/{ruleId}) con confirmación. */
+    const handleRemoveItemRule = useCallback(
+        async (rowData: IFPriceListCatalogItem) => {
+            if (!token) {
+                notify('Error de autenticación', 'error', 3000);
+                return;
+            }
+            if (!rowData?.id) {
+                notify('No se pudo identificar la regla a eliminar', 'error', 3000);
+                return;
+            }
+
+            const itemName =
+                rowData.itemDisplayName ||
+                rowData.itemName ||
+                rowData.itemSku ||
+                rowData.productDescription ||
+                rowData.productCode;
+
+            const confirmed = await confirmDelete({
+                title: 'Eliminar regla de ítem',
+                itemLabel: 'la regla específica de',
+                itemName,
+            });
+            if (!confirmed) return;
+
+            setIsLoading(true);
+            try {
+                const res = await priceListsService.removeRule(rowData.id, token);
+                notify(
+                    res.promotedToProduct
+                        ? 'Regla eliminada; el precio quedó a nivel producto'
+                        : 'Regla de ítem eliminada',
+                    'success',
+                    3000
+                );
+                await handleReloadCatalog();
+            } catch (error: unknown) {
+                console.error('Error removing item rule:', error);
+                notify(
+                    error instanceof Error && error.message
+                        ? error.message
+                        : 'Error al eliminar la regla',
+                    'error',
+                    3500
+                );
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [token, handleReloadCatalog]
+    );
+
     const handleQueueRule = useCallback((rule: IFPriceListItemCreate, label: string) => {
         setPendingCreates(prev => [
             ...prev,
@@ -108,6 +174,14 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
     const handleClearPendingCreates = useCallback(() => {
         setPendingCreates([]);
     }, []);
+
+    const queuedItemIds = useMemo(
+        () =>
+            pendingCreates
+                .map((entry) => entry.payload.itemId)
+                .filter((id): id is string => Boolean(id)),
+        [pendingCreates]
+    );
 
     useEffect(() => {
         if (!token || !selectedPriceListId || !isSaleList || !referencePricelistId || loadedLeafItems.length === 0) {
@@ -287,24 +361,43 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
             }
         },
         onCellPrepared: (e: any) => {
-            if (e.rowType === 'data' && e.column.allowEditing) {
-                e.cellElement.classList.add(
-                    '!bg-focus-500/40',
-                    '!underline',
-                    '!decoration-dashed',
-                    '!decoration-focus-300/70',
-                    '!underline-offset-4',
-                    'hover:!bg-focus-500/20',
-                    'hover:!decoration-focus-300',
-                    'hover:!decoration-solid',
-                    'hover:!text-focus-300',
-                    'transition-all',
-                    'duration-200',
-                    'cursor-pointer'
-                );
+            if (
+                e.rowType !== 'data' ||
+                !e.cellElement ||
+                e.column?.type === 'buttons' ||
+                !e.column?.allowEditing
+            ) {
+                return;
             }
-        }
+            // Modo edición: celdas editables con hint visual + cursor de celda.
+            e.cellElement.classList.add(
+                'pl-editable-cell',
+                '!bg-focus-500/15',
+                '!underline',
+                '!decoration-dashed',
+                '!decoration-focus-300/80',
+                '!underline-offset-4',
+                'hover:!bg-focus-500/25',
+                'hover:!decoration-focus-300',
+                'hover:!decoration-solid',
+                'hover:!text-focus-300',
+                'transition-colors',
+                'duration-150',
+                'cursor-pointer'
+            );
+            e.cellElement.style.cursor = 'pointer';
+            e.cellElement.title = e.cellElement.title || 'Clic para editar';
+        },
     }), []);
+
+    useEffect(() => {
+        // repaintChangesOnly del GenericDataGrid no re-pinta allowEditing al togglear modo.
+        const grid = gridRef.current?.instance?.();
+        if (!grid) return;
+        requestAnimationFrame(() => {
+            grid.repaint();
+        });
+    }, [isEditingMode]);
 
     const stateStoringOptions = useMemo(() => ({
         enabled: true,
@@ -528,12 +621,28 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
 
                     {isItemRule && (
                         <button
-                            onClick={(e) => {
+                            onClick={async (e) => {
                                 e.stopPropagation();
+                                if (isDeleted) return;
+                                const itemName =
+                                    rowData.itemDisplayName ||
+                                    rowData.itemName ||
+                                    rowData.itemSku ||
+                                    rowData.productDescription ||
+                                    rowData.productCode;
+                                const confirmed = await confirmDelete({
+                                    title: 'Eliminar regla de ítem',
+                                    itemLabel: 'la regla específica de',
+                                    itemName,
+                                });
+                                if (!confirmed) return;
                                 const grid = gridRef.current?.instance();
                                 if (grid) {
                                     const visibleRows = grid.getVisibleRows();
-                                    const rowIndex = visibleRows.findIndex((row: any) => row.data?.itemId === rowData.itemId);
+                                    const rowIndex = visibleRows.findIndex(
+                                        (row: any) =>
+                                            row.data?.itemId === rowData.itemId
+                                    );
                                     if (rowIndex >= 0) {
                                         grid.deleteRow(rowIndex);
                                     }
@@ -554,6 +663,8 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
 
         if (!canModify) return null;
         const isProductRow = rowData.itemId === rowData.productId || rowData.pricingScope === 'product';
+        const isItemRule =
+            rowData.pricingScope === 'item' && rowData.itemId !== rowData.productId;
 
         return (
             <div className="flex items-center justify-center gap-1.5">
@@ -561,9 +672,29 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
+                            const productId = rowData.productId as string;
+                            const grid = gridRef.current?.instance?.();
+                            const pageRows: any[] =
+                                grid?.getDataSource?.()?.items?.() || [];
+                            const occupiedItemIds = pageRows
+                                .filter(
+                                    (row) =>
+                                        row?.productId === productId &&
+                                        String(row?.pricingScope || '').toLowerCase() ===
+                                            'item' &&
+                                        row?.itemId &&
+                                        row.itemId !== productId
+                                )
+                                .map((row) => String(row.itemId));
                             setInitialModalData({
-                                productId: rowData.productId,
+                                productId,
+                                productLabel:
+                                    rowData.productDescription ||
+                                    rowData.productCode ||
+                                    productId,
+                                productCode: rowData.productCode || undefined,
                                 priceTarget: rowData.price || 0,
+                                occupiedItemIds,
                             });
                             setIsModalOpen(true);
                         }}
@@ -574,20 +705,43 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
                         <i className="dx-icon-add text-sm" />
                     </button>
                 )}
+                {isItemRule && (
+                    <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            void handleRemoveItemRule(rowData);
+                        }}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        className="p-0.5 rounded-full hover:bg-rose-500/10 text-main/40 hover:text-rose-500 transition-colors cursor-pointer flex items-center justify-center leading-none disabled:opacity-40 disabled:cursor-not-allowed"
+                        title="Eliminar regla específica de ítem"
+                    >
+                        <i className="dx-icon-trash text-sm" />
+                    </button>
+                )}
                 <button
                     onClick={(e) => {
                         e.stopPropagation();
                         openSaleTermsModal(rowData);
                     }}
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="p-0.5 rounded-full hover:bg-focus-500/10 text-main/70 hover:text-focus-300 transition-colors cursor-pointer flex items-center justify-center leading-none"
+                    className="p-0.5 rounded-full hover:bg-focus-500/10 text-focus-300 transition-colors cursor-pointer flex items-center justify-center leading-none"
                     title="Configurar cantidad mínima y múltiplo de venta"
                 >
                     <i className="dx-icon-preferences text-sm" />
                 </button>
             </div>
         );
-    }, [isEditingMode, canModify, handleRevertRow, gridRef, openSaleTermsModal]);
+    }, [
+        isEditingMode,
+        canModify,
+        handleRevertRow,
+        gridRef,
+        openSaleTermsModal,
+        handleRemoveItemRule,
+        isLoading,
+    ]);
 
     const mergedEditingOptions = useMemo(() => ({
         ...editingOptions,
@@ -954,18 +1108,17 @@ const PriceListDetailClient = ({ initialId }: PriceListDetailClientProps) => {
             {selectedPriceListId && (
                 <AddNewRule
                     isOpen={isModalOpen}
-                    onClose={() => {
-                        setIsModalOpen(false);
-                        setInitialModalData(undefined);
-                    }}
+                    onClose={() => setIsModalOpen(false)}
+                    onHidden={() => setInitialModalData(undefined)}
                     onSuccess={() => {
-                        setRefreshVersion(v => v + 1);
+                        setRefreshVersion((v) => v + 1);
                     }}
                     pricelistId={selectedPriceListId}
                     pricelistOperation={pricelistOperation}
                     referencePricelistId={referencePricelistId}
                     queueInBulk={isEditingMode}
                     onQueueRule={handleQueueRule}
+                    queuedItemIds={queuedItemIds}
                     initialData={initialModalData}
                 />
             )}
